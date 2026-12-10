@@ -1,12 +1,13 @@
 /* Royal CRM Mini App v0.6.1 — admin participant achievement editor */
 (() => {
   'use strict';
-  if (String(window.__ROYAL_BUILD__ || '') !== '0.6.1') return;
+  if (!/^0\.6\.(?:[1-9]\d*)$/.test(String(window.__ROYAL_BUILD__ || '').trim())) return;
   if (window.__ROYAL_ADMIN_ACHIEVEMENTS_V061__) return;
 
-  const VERSION = '0.6.1-admin-achievements.2';
+  const VERSION = '0.6.1-admin-achievements.3';
   const FALLBACK_CATALOG = [
-    { code:'mayak', title:'МАЯК', description:'Участник проекта «МАЯК»', project:'mayak' }
+    { code:'mayak', title:'МАЯК', description:'Участник проекта «МАЯК»', project:'mayak' },
+    { code:'mayak2', title:'МАЯК 2', description:'Участник проекта «МАЯК 2»', project:'mayak2' }
   ];
   const FORM_SELECTOR = '[data-admin-write-modal="1"] [data-write-participant-form="1"][data-write-mode="update"]';
 
@@ -34,7 +35,11 @@
         description:clean(item?.description),
         project:clean(item?.project)
       })).filter(item => item.code && item.title);
-      if (normalized.length) return normalized;
+      if (normalized.length) {
+        const merged = new Map(FALLBACK_CATALOG.map(item => [item.code, { ...item }]));
+        normalized.forEach(item => merged.set(item.code, item));
+        return [...merged.values()];
+      }
     }
     return FALLBACK_CATALOG.map(item => ({ ...item }));
   }
@@ -133,7 +138,7 @@
     const items = catalog();
     panel.innerHTML = `
       <div class="royal-admin-achievements-list-v061">
-        ${items.map(item => `<label class="royal-admin-achievement-row-v061"><input type="checkbox" data-achievement-code="${esc(item.code)}"${selected.has(item.code) ? ' checked' : ''}><span class="royal-admin-achievement-icon-v061">${item.code === 'mayak' ? '🗼' : '🏅'}</span><span><b>${esc(item.title)}</b>${item.description ? `<small>${esc(item.description)}</small>` : ''}</span></label>`).join('')}
+        ${items.map(item => `<label class="royal-admin-achievement-row-v061"><input type="checkbox" data-achievement-code="${esc(item.code)}"${selected.has(item.code) ? ' checked' : ''}><span class="royal-admin-achievement-icon-v061">${['mayak','mayak2'].includes(item.code) ? '🗼' : '🏅'}</span><span><b>${esc(item.title)}</b>${item.description ? `<small>${esc(item.description)}</small>` : ''}</span></label>`).join('')}
       </div>
       <div class="royal-admin-achievement-status-v061" data-admin-achievements-status="1" aria-live="polite"></div>
       <button type="button" class="royal-admin-achievement-save-v061" data-admin-achievements-save="1">💾 Сохранить награды</button>`;
