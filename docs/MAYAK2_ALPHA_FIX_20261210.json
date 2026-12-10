@@ -1,0 +1,43 @@
+{
+  "checkedAt": "2026-12-10T10:58:45.478216+00:00",
+  "pr": 118,
+  "mergeCommit": "c7db852ad64bad800f2a0e067f537a574bacd374",
+  "checks": "356 app checks; 320/390/768 browser: decoded gold pixels, transparent corners/holes and CSS backing",
+  "files": [
+    {
+      "file": "app.html",
+      "status": 200,
+      "sha256": "c767595af78be40c1f2db4954f6f70f5b8bc5761794b89021495b0031202199e"
+    },
+    {
+      "file": "index.html",
+      "status": 200,
+      "sha256": "8575906172d755f3601e0d63c08e7c2fdd2b87bfbfc88aa9687285931dca516d"
+    },
+    {
+      "file": "app-v0619.html",
+      "status": 200,
+      "sha256": "57e87997ff1c5d063e2c672d6ea805b548cd629fc94011dc48095db86be02281"
+    },
+    {
+      "file": "project-mayak-v061.js",
+      "status": 200,
+      "sha256": "b4099400f440cf9d32d5f64af317614ad21621caa6aafe20388d2c4ea9b3426d"
+    },
+    {
+      "file": "project-mayak2-v0619.css",
+      "status": 200,
+      "sha256": "6818233907ea664f3bfb71bdbd10cc54ce2f7f1a17704177d8753ab28630359b"
+    },
+    {
+      "file": "changelog-v0619.js",
+      "status": 200,
+      "sha256": "051b04db5bba937937070981151741fe3bdd69c0ba5b1c07eb75ffdead536b54"
+    },
+    {
+      "file": "assets/projects/mayak2-icon-transparent.png",
+      "status": 200,
+      "sha256": "46f09fad7638514b924597c6551bfef5043275db2e841f15fddb44ee65a0d0aa"
+    }
+  ]
+}

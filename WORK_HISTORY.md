@@ -1,3 +1,7 @@
+## 10.12.2026 — MAYAK 2 transparent emblem published
+
+Removed original navy image matte and CSS navy backings; RGBA PNG retains source contours and opaque gold pixels, with transparent outer field and inner holes. Gold glow matches first MAYAK. PR118; merge c7db852ad64bad800f2a0e067f537a574bacd374. Cache20261210-mayak2-alpha1. All356 application checks, 320/390/768 transparent/painted icon checks and CI passed. Live7 artifacts returned200 and match source; live PNG RGBA/corners verified. Receipt: O:/chat gpt/Codex/worktrees/mayak2-transparent-20261210/docs/MAYAK2_ALPHA_FIX_20261210.json. Owner Telegram acceptance pending.
+
 ## 10.12.2026 — MAYAK 2 transparent emblem correction
 
 Owner compared the first MAYAK transparent emblem with the second project's blue square. The prior crop retained the original navy matte, and CSS added the same navy background. Remove both: ship a separate RGBA PNG with deterministic gold/blue alpha extraction and no resampling/redraw; opaque gold source pixels are unchanged. Blue field and internal holes are transparent, as are all four corners. Remove CSS navy backgrounds and image corner rounding, and apply the same soft gold drop shadow as the original MAYAK.
