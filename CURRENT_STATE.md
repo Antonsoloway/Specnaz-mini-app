@@ -1,3 +1,11 @@
+## 10.12.2026 — v0.6.23 PUBLISHED: uniform award capsules and single-line team names
+
+Owner reported that equal 36px DOM heights still looked different and requested common width based on the longest award. All small list award capsules now share 112x36px. MAYAK typography is explicit; MAYAK2 original PNG is unchanged, while CSS compensates transparent padding using visible capsule bounds (x5..619,y29..208 of 626x216), preserving the lighthouse ornament above the capsule. Awards remain left aligned; identity and teams remain right aligned.
+
+Owner also reported wrapped team names. New participant-team-title-v0623.js fits complete membership titles to their available width with the game emblem on the same line. Refit on panel changes, width changes, font completion and late image load. No text/identity/link changes, ellipsis or additional network requests. Cached startup and Worker 1.44 unchanged.
+
+PR #123 merged as a598fb8f2551a73191e7c64b37ded96d69381684. Pages run 48609012597 completed SUCCESS (gate, complete browser regressions, publish). 375 contracts PASS. Chromium 320/390/768 checks PASS: identical 112x36 award rectangles/left edges, no horizontal overflow, full long membership title on one line including late-loaded native game emblem. Actual screenshots inspected. Production HTTP readback matches all six changed public files. Active app-v0623 / changelog-v0623 / participant-alignment-v0623.css / participant-team-title-v0623.js. Permanent redirects preserve Telegram query/hash.
+
 ## 10.12.2026 — v0.6.22 PUBLISHED: participant award alignment
 
 Owner confirmed Worker 1.44 restored all reported team refresh/media functionality. Frontend release PR #122 plus hero-wrapper correction 497bebfbbfdeb641506841de1c4ee7fb469016b7 is published: Pages run 48605568140 release-gate, application-regressions and publish all SUCCESS. Active app-v0622.html / changelog-v0622.js / participant-alignment-v0622.css (align2). Permanent redirects retain complete Telegram query/hash. Awards use 36px boxes aligned left; avatar shares the left column, names/contact/team information align right. Long identity text flows independently beside awards; hero place/score layout is retained. Cached startup and Worker 1.44 unchanged.

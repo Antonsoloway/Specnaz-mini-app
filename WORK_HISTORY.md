@@ -1355,3 +1355,13 @@ Owner confirmed Worker 1.44 restored all reported team refresh/media functionali
 
 375 contracts PASS; final Chromium fixture checks at 320/390/768 PASS, including long identity, MAYAK/MAYAK2 and rank award stack; additional heroes/directory screenshots checked. No overflow and equal award box heights/left edges confirmed. Full automated browser regression suite PASS. Direct Windows browser navigation to production timed out; this is not claimed as real signed production-account testing. Production static HTTP comparison verifies all five changed public files against reviewed source. Complete CURRENT_STATE/WORK_HISTORY texts restored from local checkpoint after previous documentation upload truncation.
 
+
+
+## 10.12.2026 — v0.6.23 PUBLISHED: uniform award capsules and single-line team names
+
+Owner reported that equal 36px DOM heights still looked different and requested common width based on the longest award. All small list award capsules now share 112x36px. MAYAK typography is explicit; MAYAK2 original PNG is unchanged, while CSS compensates transparent padding using visible capsule bounds (x5..619,y29..208 of 626x216), preserving the lighthouse ornament above the capsule. Awards remain left aligned; identity and teams remain right aligned.
+
+Owner also reported wrapped team names. New participant-team-title-v0623.js fits complete membership titles to their available width with the game emblem on the same line. Refit on panel changes, width changes, font completion and late image load. No text/identity/link changes, ellipsis or additional network requests. Cached startup and Worker 1.44 unchanged.
+
+PR #123 merged as a598fb8f2551a73191e7c64b37ded96d69381684. Pages run 48609012597 completed SUCCESS (gate, complete browser regressions, publish). 375 contracts PASS. Chromium 320/390/768 checks PASS: identical 112x36 award rectangles/left edges, no horizontal overflow, full long membership title on one line including late-loaded native game emblem. Actual screenshots inspected. Production HTTP readback matches all six changed public files. Active app-v0623 / changelog-v0623 / participant-alignment-v0623.css / participant-team-title-v0623.js. Permanent redirects preserve Telegram query/hash.
+

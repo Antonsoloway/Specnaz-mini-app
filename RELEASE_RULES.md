@@ -348,3 +348,8 @@ Cached CRM content is displayed only after fresh Telegram membership/access appr
 ### Small protected reads (10.12.2026)
 
 Media, avatar, role and game-card authorization must not regenerate per-participant identities, history or award projections for the entire CRM. Reuse a fresh verdict only within the exact authenticated request/env/token scope. Each external invocation rechecks membership and admin changes; only concurrently pending probes may coalesce. Public visibility, private admin binding ownership, raw game/name/ID identity, owner-only metrics, streamed media and range semantics remain enforced. Performance checks must count actual crypto/upstream work through the complete Worker chain at realistic directory sizes; mocked frontend success responses alone are not evidence of authenticated backend success.
+
+
+### Uniform list achievements and membership names (10.12.2026)
+
+Small list awards share the longest existing capsule size, currently 112x36px. Measure visible capsule frames, not transparent PNG padding; retain the original artwork and any small crest ornament. Keep left award alignment and right identity/team alignment. Test both width and height on narrow screens. Membership team names and emblems share one line without truncating or changing raw CRM identity. Font fitting must respond to width/fonts/late image changes, preserve independent links, and require no extra backend requests.
