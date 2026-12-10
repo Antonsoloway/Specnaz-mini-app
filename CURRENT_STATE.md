@@ -2,11 +2,11 @@
 
 Adds a separate Projects card and empty detail page for «МАЯК 2», 23 ноября — 7 декабря 2026. Materials and participant achievements are intentionally not populated yet. The original «МАЯК» page/media remain intact.
 
-The icon uses the owner's original PNG byte-for-byte, displayed through a clipped SVG viewport (960,252,300,264). This preserves the lighthouse, three people, hands and dove exactly and excludes the hand-drawn white annotation and left badge. A generated extraction was rejected because it changed details; it is not shipped. SHA-256 integrity is covered by the project regression.
+The icon uses the owner's original PNG byte-for-byte, displayed through a clipped SVG viewport (966,268,288,242). This preserves the lighthouse, three people, hands and dove exactly and excludes the hand-drawn white annotation and left badge. A generated extraction was rejected because it changed details; it is not shipped. SHA-256 integrity is covered by the project regression.
 
 New app-v0619.html retains every previous JS/CSS module, adds the new stylesheet/changelog, and updates both launch redirects/cache keys while preserving Telegram query/hash. Scope is static frontend only: no Worker/GAS/D1/CRM or achievement writes.
 
-Validation and deployment status will be appended after release checks. Rollback: restore app.html/index.html from cbea6b8; v0.6.18 and its assets remain available.
+Validation: all 356 application checks pass locally and in GitHub CI. The browser check passes at 320/390/768: both project cards, empty detail, no old-media requests, back navigation and no horizontal overflow. Pixel inspection confirms no white annotation in the final viewport. The owner explicitly authorized GitHub publication and deployment on 10 December; PR #116 tracks release. Deployment receipt remains pending until Pages succeeds. Rollback: restore app.html/index.html from cbea6b8; v0.6.18 and its assets remain available.
 
 ## 08.11.2026 — Sosiska departed-player profiles, release v0.6.17 (PR candidate)
 
