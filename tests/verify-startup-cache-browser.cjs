@@ -21,7 +21,7 @@ if(u.hostname==='fixture.test'){
  missing.push(u.pathname);return route.fulfill({status:404,body:'Missing fixture asset'});
 }
 if(u.hostname.includes('workers.dev')||u.hostname==='royal-crm-api-relay.pages.dev'){
- if(u.pathname==='/avatar'||route.request().resourceType()==='image')return route.fulfill({contentType:'image/png',body:image});
+ if(u.pathname==='/avatar'||(u.pathname==='/project-mayak-media'&&u.searchParams.get('asset')?.startsWith('leaderboard'))||route.request().resourceType()==='image')return route.fulfill({contentType:'image/png',body:image});
  let data={ok:true};let status=200;
  if(u.pathname==='/auth')data={ok:true,access:!denied,session:'fixture-session',user:{telegramId:'123456',crmName:'Fixture'},role:{code:'member',title:'Участник',isChatAdmin:false},memberships:[]};
  if(u.pathname==='/snapshot'){
@@ -42,6 +42,16 @@ assert.ok(await page.evaluate(()=>localStorage.getItem('royal:crm-snapshot:v1'))
 const screenshot=async name=>{if(screenshotDir)await page.screenshot({path:path.join(screenshotDir,`${width}-${name}.png`),fullPage:true});};
 const checkLayout=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'no horizontal overflow '+width);
 await screenshot('home');
+for(const section of ['profile','teams','help','guide']) {
+ await page.evaluate(name=>renderPage(name),section);
+ await checkLayout(); await screenshot(section);
+}
+await page.evaluate(()=>renderPage('help'));
+for(const kind of ['heroes','history']) {
+ const button=page.locator(`[data-specnaz17-view="${kind}"]`);
+ if(await button.count()) {await button.click();await checkLayout();await screenshot('specnaz-'+kind);await page.evaluate(()=>renderPage('help'));}
+}
+await page.evaluate(()=>renderPage('home'));
 await page.locator('[data-page="projects"]').first().click();
 await page.waitForSelector('[data-open-mayak2-project]');await screenshot('projects');await checkLayout();
 await page.locator('[data-open-mayak2-project]').click();
@@ -54,7 +64,9 @@ await page.locator('[data-royal-back]').first().click();
 assert.equal(await page.locator('.mayak2-project-page').count(),1);
 await page.locator('[data-royal-back]').first().click();
 await page.locator('[data-open-mayak-project]').click();
-await page.waitForSelector('.mayak-project-page-v0536');await screenshot('mayak1');await checkLayout();
+await page.waitForSelector('.mayak-project-page-v0536');
+await page.waitForFunction(()=>[...document.querySelectorAll('img[data-mayak-media]')].every(img=>img.complete&&img.naturalWidth>0));
+await screenshot('mayak1');await checkLayout();
 // A warm start must reveal saved data while the snapshot response is still held.
 holdSnapshot=true;await page.reload();
 await page.waitForFunction(()=>document.getElementById('royalStartup').hidden,{},{timeout:15000});
@@ -73,6 +85,7 @@ await screenshot('warm-players');await checkLayout();
 // Forced refreshes remain effective through all feature wrappers.
 changed=true;await page.evaluate(()=>window.RoyalAppV0600.reloadSnapshot());
 assert.equal(await page.evaluate(()=>snapshotState.participants[0].name),'Updated');
+if(await search.count())assert.equal(await search.inputValue(),'Fix','changed refresh retains search');
 offline=true;await page.evaluate(()=>window.RoyalAppV0600.reloadSnapshot().catch(()=>{}));
 assert.equal(await page.evaluate(()=>snapshotState.participants[0].name),'Updated','offline preserves content');
 offline=false;
