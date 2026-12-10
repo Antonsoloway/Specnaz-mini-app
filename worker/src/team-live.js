@@ -36,7 +36,7 @@ async function boundedRead(read,ms,controller){
   let timer;try{return await Promise.race([Promise.resolve().then(read),new Promise((_,reject)=>{timer=setTimeout(()=>{controller?.abort();reject(Error('TEAM_LIVE_TIMEOUT'));},ms);})]);}
   finally{clearTimeout(timer);}
 }
-export function createTeamLive({crm,authorizeMetrics,fetchAgent=fetch,now=()=>Date.now(),authTimeoutMs=15000,agentTimeoutMs=25000}) {
+export function createTeamLive({crm,authorizeTeam,authorizeMetrics,fetchAgent=fetch,now=()=>Date.now(),authTimeoutMs=15000,agentTimeoutMs=25000}) {
   const cache=new Map(), pending=new Map();
   return async function handle(request,env,ctx) {
     const url=new URL(request.url),admin=url.pathname==='/admin-team-live';
@@ -50,15 +50,22 @@ export function createTeamLive({crm,authorizeMetrics,fetchAgent=fetch,now=()=>Da
     const name=url.searchParams.get('team'),game=url.searchParams.get('game');
     if(!name||name.length>180||!Object.hasOwn(GAMES,game)||[...url.searchParams.keys()].some(k=>!['team','game','refresh'].includes(k)))return json({ok:false,error:'INVALID_REQUEST'},400);
     try {
-      const authUrl=new URL(request.url);authUrl.pathname=admin?'/admin-data':'/snapshot';authUrl.search='';
-      const {auth,body,denied}=await boundedRead(async()=>{
-        const auth=await crm(new Request(authUrl,{headers:request.headers}),env,ctx);
-        return auth.ok?{auth,body:await auth.json()}:{auth,denied:await auth.text()};
-      },authTimeoutMs);
-      if(!auth.ok)return new Response(denied,{status:auth.status,headers});
-      try{ownerMetrics=isSosiskaOwner(await authorizeMetrics?.(request,env));}catch{}
-      const teams=admin?body.adminData?.teams:body.snapshot?.teams;
-      const record=teams?.find(t=>t.name===name&&t.game===game);
+      let record;
+      if (authorizeTeam) {
+        const access = await boundedRead(() => authorizeTeam(request, env, {name, game, admin}), authTimeoutMs);
+        record = access.record;
+        ownerMetrics = isSosiskaOwner(access.principal);
+      } else {
+        const authUrl=new URL(request.url);authUrl.pathname=admin?'/admin-data':'/snapshot';authUrl.search='';
+        const {auth,body,denied}=await boundedRead(async()=>{
+          const auth=await crm(new Request(authUrl,{headers:request.headers}),env,ctx);
+          return auth.ok?{auth,body:await auth.json()}:{auth,denied:await auth.text()};
+        },authTimeoutMs);
+        if(!auth.ok)return new Response(denied,{status:auth.status,headers});
+        try{ownerMetrics=isSosiskaOwner(await authorizeMetrics?.(request,env));}catch{}
+        const teams=admin?body.adminData?.teams:body.snapshot?.teams;
+        record=teams?.find(t=>t.name===name&&t.game===game);
+      }
       const id=record?.gameTeamId;
       if(typeof id!=='string'||!/^[1-9]\d{0,18}$/.test(id)||BigInt(id)>9223372036854775807n)return json({ok:false,error:'TEAM_NOT_LINKED',message:'У команды нет привязки к выбранной игре.'},404);
       const agent=GAMES[game],secret=env[agent.key],cacheKey=JSON.stringify([game,id]);
@@ -81,6 +88,6 @@ export function createTeamLive({crm,authorizeMetrics,fetchAgent=fetch,now=()=>Da
       })().finally(()=>pending.delete(cacheKey)));
       try{return json({ok:true,data:{...await pending.get(cacheKey),stale:false}});}
       catch(error){if(old&&now()-old.at<86400000)return json({ok:true,data:{...old.data,stale:true}});if(error.busy)return json({ok:false,error:'TEAM_LIVE_BUSY',message:'Игровая сессия занята другим запросом. Повторите обновление немного позже.'},429);throw Error('UNAVAILABLE');}
-    }catch{return json({ok:false,error:'TEAM_LIVE_UNAVAILABLE',message:'Данные игры временно недоступны. Повторите обновление.'},502);}
+    }catch(error){if([401,403,503].includes(error?.status))return json({ok:false,error:error.code||'ACCESS_DENIED',message:error.publicMessage||'Доступ не подтверждён.'},error.status);return json({ok:false,error:'TEAM_LIVE_UNAVAILABLE',message:'Данные игры временно недоступны. Повторите обновление.'},502);}
   };
 }

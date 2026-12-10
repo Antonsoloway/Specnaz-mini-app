@@ -1,3 +1,4 @@
+import {getProtectedReadContext, protectedReadErrorResponse} from './index.js';
 import currentWorker from './entry-v170.js';
 
 const WRAPPER_VERSION = '1.8.0';
@@ -29,21 +30,17 @@ export default {
 };
 
 async function handleParticipantRole(request, env, ctx, url) {
-  const auth = await authorizeViaSnapshot(request, env, ctx);
-  if (!auth.ok) return auth;
-
-  let authPayload;
-  try { authPayload = await auth.clone().json(); } catch { return auth; }
-  if (!authPayload?.ok) return auth;
+  let context;
+  try { context = await getProtectedReadContext(request, env); }
+  catch (error) { return protectedReadErrorResponse(request, env, error); }
+  const auth = new Response(null, {headers:{'Access-Control-Allow-Origin':String(env.FRONTEND_ORIGIN || 'https://antonsoloway.github.io'),'Vary':'Origin'}});
 
   const telegramId = cleanTelegramId(url.searchParams.get('telegramId'));
   if (!telegramId) {
     return jsonFrom(auth, { ok: false, error: 'TELEGRAM_ID_MISSING' }, 400);
   }
 
-  const participants = Array.isArray(authPayload?.snapshot?.participants)
-    ? authPayload.snapshot.participants
-    : [];
+  const participants = context.source.participants || [];
   const participant = participants.find(p =>
     cleanTelegramId(p?.telegramId) === telegramId &&
     String(p?.chatState || '').trim() === ALLOWED_CHAT_STATE
@@ -52,6 +49,11 @@ async function handleParticipantRole(request, env, ctx, url) {
   if (!participant) {
     return jsonFrom(auth, { ok: false, error: 'PARTICIPANT_NOT_FOUND' }, 404);
   }
+
+  if (telegramId === String(context.session.tg)) return jsonFrom(auth, {
+    ok:true, telegramId, isChatAdmin:context.info.isAdmin,
+    telegramStatus:context.info.status, check:'OK'
+  }, 200);
 
   const chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
   const botToken = String(env.BOT_TOKEN || '').trim();
@@ -102,17 +104,6 @@ async function handleParticipantRole(request, env, ctx, url) {
   }
 }
 
-async function authorizeViaSnapshot(request, env, ctx) {
-  const url = new URL(request.url);
-  url.pathname = '/snapshot';
-  url.search = '';
-  const headers = new Headers();
-  const authorization = request.headers.get('Authorization');
-  const origin = request.headers.get('Origin');
-  if (authorization) headers.set('Authorization', authorization);
-  if (origin) headers.set('Origin', origin);
-  return currentWorker.fetch(new Request(url.toString(), { method: 'GET', headers }), env, ctx);
-}
 
 function cleanTelegramId(value) {
   const text = String(value == null ? '' : value).trim().replace(/\.0$/, '');

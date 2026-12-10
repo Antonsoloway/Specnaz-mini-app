@@ -123,5 +123,6 @@ test('v0.6.15 battle base remains intact in the v0.6.16 Mayak release',async()=>
  assert.match(app,/requestAdminBattleBase/);
  assert.match(api,/verify-admin-session/);
  assert.match(api,/admin-battle-base/);
- assert.match(worker,/main = "src\/entry-v1430\.js"/);
+ assert.match(worker,/main = "src\/entry-v1440\.js"/);
+ assert.match(await readFile(new URL('../worker/src/entry-v1440.js',import.meta.url),'utf8'),/import currentWorker from '\.\/entry-v1430\.js'/);
 });

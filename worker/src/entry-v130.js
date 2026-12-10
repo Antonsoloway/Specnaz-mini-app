@@ -1,3 +1,4 @@
+import {internalReadSnapshotResponse} from './protected-read-response.js';
 import currentWorker from './entry-v122.js';
 
 const WRAPPER_VERSION = '1.3.0';
@@ -33,21 +34,7 @@ async function handleTeamPhotoByIdentity(request, env, ctx, url) {
   const game = canonicalGame(url.searchParams.get('game') || '');
   if (!teamName) return currentWorker.fetch(request, env, ctx);
 
-  const snapshotUrl = new URL(request.url);
-  snapshotUrl.pathname = '/snapshot';
-  snapshotUrl.search = '';
-
-  const authHeaders = new Headers();
-  const authorization = request.headers.get('Authorization');
-  const origin = request.headers.get('Origin');
-  if (authorization) authHeaders.set('Authorization', authorization);
-  if (origin) authHeaders.set('Origin', origin);
-
-  const snapshotResponse = await currentWorker.fetch(
-    new Request(snapshotUrl.toString(), { method: 'GET', headers: authHeaders }),
-    env,
-    ctx
-  );
+  const snapshotResponse = await internalReadSnapshotResponse(request, env);
   if (!snapshotResponse.ok) return snapshotResponse;
 
   let payload;

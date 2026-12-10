@@ -239,7 +239,17 @@ async function validateTelegramInitData(initData, botToken) {
   return { user, authDate };
 }
 
+const pendingMembershipReads = new Map();
 async function getTelegramAdminInfo(telegramId, env) {
+  const key = JSON.stringify([env.BOT_TOKEN, env.TELEGRAM_CHAT_ID, String(telegramId)]);
+  if (pendingMembershipReads.has(key)) return pendingMembershipReads.get(key);
+  const task = fetchTelegramAdminInfo(telegramId, env);
+  pendingMembershipReads.set(key, task);
+  try { return await task; }
+  finally { if (pendingMembershipReads.get(key) === task) pendingMembershipReads.delete(key); }
+}
+
+async function fetchTelegramAdminInfo(telegramId, env) {
   const chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
   if (!chatId) return { isAdmin: false, status: '', check: 'CHAT_ID_MISSING' };
 
@@ -278,7 +288,15 @@ function membershipDenial(info, cors) {
   return null;
 }
 
+const checkedReadRequests = new WeakMap();
+function checkedRequest(request, env) {
+  const value = checkedReadRequests.get(request);
+  return value?.env === env && value.token === bearerToken(request) && value.secret === env.SESSION_SECRET &&
+    value.bot === env.BOT_TOKEN && value.chat === env.TELEGRAM_CHAT_ID ? value : null;
+}
+
 export async function checkActiveSession(request, env) {
+  checkedReadRequests.delete(request);
   const token = bearerToken(request);
   if (!token || request.method === 'OPTIONS') return null;
   const cors = corsHeaders(request, env);
@@ -298,7 +316,41 @@ export async function checkActiveSession(request, env) {
   if (!info.isAdmin && (path.startsWith('/admin-') || path === '/verify-admin-session')) {
     return json({ok:false,error:'ADMIN_REQUIRED'},403,cors);
   }
+  checkedReadRequests.set(request, {env, token, secret:env.SESSION_SECRET, bot:env.BOT_TOKEN, chat:env.TELEGRAM_CHAT_ID, session, info});
   return null;
+}
+
+// Reuse only a check made on this exact request. No cross-request access cache.
+export async function getProtectedReadContext(request, env) {
+  enforceOrigin(request, env);
+  if (!bearerToken(request)) throw appError(401, 'SESSION_MISSING', 'Требуется авторизация.');
+  const denied = checkedRequest(request, env) ? null : await checkActiveSession(request, env);
+  if (denied) {
+    const payload = await denied.json();
+    throw appError(denied.status, payload.error, payload.message || 'Доступ не подтверждён.');
+  }
+  const checked = checkedRequest(request, env);
+  const source = await loadSnapshot(env);
+  const profile = (source.participants || []).find(p => String(p?.telegramId || '') === String(checked.session.tg));
+  if (!profile || String(profile.chatState || '').trim() !== ALLOWED_CHAT_STATE) {
+    throw appError(403, 'ACCESS_REVOKED', 'Доступ к приложению больше не активен.');
+  }
+  return {source, session:checked.session, info:checked.info};
+}
+
+// Media needs an access verdict, not a signed/serialized directory of everyone.
+export async function authorizeProtectedRead(request, env) {
+  const cors = corsHeaders(request, env);
+  try {
+    await getProtectedReadContext(request, env);
+    return json({ok:true}, 200, {...cors, 'Cache-Control':'private, no-store'});
+  } catch (error) {
+    return protectedReadErrorResponse(request, env, error);
+  }
+}
+
+export function protectedReadErrorResponse(request, env, error) {
+  return json({ok:false,error:error.code || 'READ_AUTH_FAILED',message:error.publicMessage || 'Доступ не подтверждён.'}, Number(error.status || 502), {...corsHeaders(request, env), 'Cache-Control':'private, no-store'});
 }
 
 function resolveRole(isAdmin, memberships) {

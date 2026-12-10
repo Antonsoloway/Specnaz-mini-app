@@ -343,3 +343,8 @@ redirects, and preserve the complete Telegram launch query and hash.
 ### Cached startup and background refresh (10.12.2026)
 
 Cached CRM content is displayed only after fresh Telegram membership/access approval. Scope persisted snapshots by API, verified user, role and membership; never persist session credentials or private admin payloads. Invalid/expired/different-scope data is discarded, explicit access denial clears both in-memory access and saved snapshot. A transient refresh failure preserves the last authorized screen. Compare raw server content before client decoration; identical refreshes preserve DOM and avatars. Background refreshes must preserve search/focus/scroll and must not navigate away from details/projects/admin state. Every loadSnapshot wrapper forwards arguments so forced refresh supersedes a pending request. A deferred entrypoint must finish registering feature wrappers before authentication reveals navigation, and version loaders must honor its declared current changelog.
+
+
+### Small protected reads (10.12.2026)
+
+Media, avatar, role and game-card authorization must not regenerate per-participant identities, history or award projections for the entire CRM. Reuse a fresh verdict only within the exact authenticated request/env/token scope. Each external invocation rechecks membership and admin changes; only concurrently pending probes may coalesce. Public visibility, private admin binding ownership, raw game/name/ID identity, owner-only metrics, streamed media and range semantics remain enforced. Performance checks must count actual crypto/upstream work through the complete Worker chain at realistic directory sizes; mocked frontend success responses alone are not evidence of authenticated backend success.
