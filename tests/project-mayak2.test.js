@@ -28,10 +28,10 @@ test('projects open MAYAK 2 independently and retain the original project on ret
 });
 test('current release retains all prior modules and Telegram launch parameters',()=>{
  const old=fs.readFileSync(path.join(root,'app-v0618.html'),'utf8');
- const current=fs.readFileSync(path.join(root,'app-v0619.html'),'utf8');
+ const current=fs.readFileSync(path.join(root,'app-v0620.html'),'utf8');
  for(const match of old.matchAll(/(?:src|href)="([^"?]+\.(?:js|css))/g))assert.ok(current.includes(match[1]),match[1]);
  for(const entry of ['app.html','index.html']){
-  const s=fs.readFileSync(path.join(root,entry),'utf8');assert.match(s,/app-v0619\.html/);assert.match(s,/\.hash/);assert.match(s,/\.search/);
+  const s=fs.readFileSync(path.join(root,entry),'utf8');assert.match(s,/app-v0620\.html/);assert.match(s,/\.hash/);assert.match(s,/\.search/);
  }
  assert.match(current,/project-mayak2-v0619\.css/);assert.match(current,/changelog-v0619\.js/);
 });
@@ -41,4 +41,34 @@ test('project icon uses the unchanged owner raster and crops outside the white m
  assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'assets/projects/mayak2-icon-transparent.png'))).digest('hex'),'46f09fad7638514b924597c6551bfef5043275db2e841f15fddb44ee65a0d0aa');
  const f=fixture();f.context.window.RoyalMayak.openMayak2Project();
  assert.match(f.panel.innerHTML,/<img[^>]+assets\/projects\/mayak2-icon-transparent\.png/);assert.doesNotMatch(f.panel.innerHTML,/<svg|<image/);
+});
+
+test('MAYAK 2 roster is registry-driven, unique and independent from MAYAK 1',()=>{
+ const f=fixture();
+ f.context.snapshotState={participants:[
+  {telegramId:'100',achievements:['mayak','mayak2']},
+  {telegramId:'200',achievements:[' MAYAK2 ']},
+  {telegramId:'300',achievements:['mayak']},
+  {telegramId:'200',achievements:['mayak2']},
+  {telegramId:'400',achievements:[]},
+  {telegramId:'',achievements:['mayak2']}
+ ]};
+ assert.deepEqual(Array.from(f.context.window.RoyalMayak.mayak2ParticipantIds),['100','200']);
+ f.context.participantCard=p=>'<article data-test-id="'+p.telegramId+'"></article>';
+ f.context.window.RoyalMayak.openMayak2Project();
+ assert.match(f.panel.innerHTML,/data-open-mayak2-participants="1"/);
+ assert.match(f.panel.innerHTML,/2 участников/);
+ f.context.window.RoyalMayak.openMayak2Participants();
+ assert.match(f.panel.innerHTML,/data-test-id="100"/);
+ assert.match(f.panel.innerHTML,/data-test-id="200"/);
+ assert.doesNotMatch(f.panel.innerHTML,/data-test-id="300"|data-test-id="400"/);
+});
+test('MAYAK 2 roster reflects award removal and has no hardcoded fallback',()=>{
+ const f=fixture();
+ f.context.snapshotState={participants:[{telegramId:'100',achievements:['mayak2']}]};
+ assert.equal(f.context.window.RoyalMayak.mayak2ParticipantIds.length,1);
+ f.context.snapshotState.participants[0].achievements=['mayak'];
+ assert.equal(f.context.window.RoyalMayak.mayak2ParticipantIds.length,0);
+ f.context.snapshotState.participants=[{telegramId:'1456874273'}];
+ assert.equal(f.context.window.RoyalMayak.mayak2ParticipantIds.length,0);
 });

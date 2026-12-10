@@ -74,6 +74,47 @@
     return button;
   }
 
+  function hasMayak2(participant) {
+    return Array.isArray(participant?.achievements) && participant.achievements.some(code => cleanCode(code) === 'mayak2');
+  }
+
+  function hasMayak2Id(id) {
+    id = cleanId(id);
+    if (!id) return false;
+    const participant = participants().find(item => cleanId(item?.telegramId) === cleanId(id));
+    return hasMayak2(participant);
+  }
+
+  function mayak2Participants() {
+    const seen = new Set();
+    return participants().filter(participant => {
+      const id = cleanId(participant?.telegramId);
+      if (!id || seen.has(id) || !hasMayak2(participant)) return false;
+      seen.add(id);
+      return true;
+    });
+  }
+
+  function mayak2Badge() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mayak2-achievement';
+    button.dataset.openMayak2Participants = '1';
+    button.title = 'Участники проекта «МАЯК 2»';
+    button.setAttribute('aria-label', 'Достижение МАЯК 2. Открыть участников проекта');
+    button.innerHTML = '<img src="assets/projects/mayak2-achievement.png?v=20261210-awards1" width="112" height="36" alt="">';
+    return button;
+  }
+
+  function reconcileProjectBadges(container, first, second) {
+    const old = container.querySelector(':scope > .mayak-achievement-v0536');
+    const next = container.querySelector(':scope > .mayak2-achievement');
+    if (!first) old?.remove();
+    else if (!old) container.appendChild(projectBadge());
+    if (!second) next?.remove();
+    else if (!next) container.appendChild(mayak2Badge());
+  }
+
   function cardId(card) {
     return cleanId(
       card?.dataset?.profileTelegramId ||
@@ -87,22 +128,16 @@
     if (!card) return;
     const achievements = card.querySelector('.participant-achievements-row');
     if (!achievements) return;
-    const shouldHave = hasMayakId(cardId(card));
+    const first = hasMayakId(cardId(card));
+    const second = hasMayak2Id(cardId(card));
+    achievements.classList.toggle('has-mayak-v0536', first || second);
     let slot = achievements.querySelector(':scope > .participant-achievements-future-slot');
-
-    if (!shouldHave) {
-      achievements.classList.remove('has-mayak-v0536');
-      slot?.querySelectorAll(':scope > .mayak-achievement-v0536').forEach(node => node.remove());
-      return;
-    }
-
-    if (!slot) {
+    if (!slot && (first || second)) {
       slot = document.createElement('span');
       slot.className = 'participant-achievements-future-slot';
       achievements.appendChild(slot);
     }
-    if (!slot.querySelector(':scope > .mayak-achievement-v0536')) slot.appendChild(projectBadge());
-    achievements.classList.add('has-mayak-v0536');
+    if (slot) reconcileProjectBadges(slot, first, second);
   }
 
   function decorateDetail() {
@@ -112,18 +147,15 @@
     const stage = card.querySelector('.rank-premium-stage');
     if (!stage) return;
     let strip = card.querySelector('.participant-detail-achievement-strip-v0536');
-
-    if (!hasMayakId(id)) {
-      strip?.remove();
-      return;
-    }
-
+    const first = hasMayakId(id), second = hasMayak2Id(id);
+    if (!first && !second) { strip?.remove(); return; }
     if (!strip) {
       strip = document.createElement('div');
       strip.className = 'participant-detail-achievement-strip-v0536';
     }
+    strip.classList.toggle('has-mayak2', second);
     if (stage.nextElementSibling !== strip) stage.insertAdjacentElement('afterend', strip);
-    if (!strip.querySelector('.mayak-achievement-v0536')) strip.appendChild(projectBadge());
+    reconcileProjectBadges(strip, first, second);
   }
 
   function decorateAchievements() {
@@ -160,7 +192,7 @@
 
   function renderMayak2Project() {
     pushCurrent();
-    showPanel(`<button type="button" class="royal-back-button" data-royal-back="1">← Назад</button><section class="mayak-project-page-v0536 mayak2-project-page"><header class="mayak-project-hero-v0536">${mayak2Icon()}<div><div class="eyebrow">ИСТОРИЯ ПРОЕКТОВ</div><h2>Проект «МАЯК 2»</h2><p>23 ноября — 7 декабря 2026</p></div></header><div class="empty-state mayak2-project-empty">Материалы проекта появятся позже.</div></section>`);
+    showPanel(`<button type="button" class="royal-back-button" data-royal-back="1">← Назад</button><section class="mayak-project-page-v0536 mayak2-project-page"><span class="guide-head" hidden aria-hidden="true"></span><header class="mayak-project-hero-v0536">${mayak2Icon()}<div><div class="eyebrow">ИСТОРИЯ ПРОЕКТОВ</div><h2>Проект «МАЯК 2»</h2><p>23 ноября — 7 декабря 2026</p></div></header><button type="button" class="mayak-participants-button-v0536" data-open-mayak2-participants="1"><span>🏅</span><span><b>Участники проекта</b><small>${mayak2Participants().length} участников · золотое достижение «МАЯК 2»</small></span><i>›</i></button><div class="empty-state mayak2-project-empty">Материалы проекта появятся позже.</div></section>`);
   }
 
   function renderProjectsIndex() {
@@ -205,6 +237,17 @@
     const count = projectParticipantIds().length;
     const panel = showPanel(`<button type="button" class="royal-back-button" data-royal-back="1">← Назад</button><section class="mayak-project-page-v0536"><header class="mayak-project-hero-v0536">${lighthouseSvg('hero-project')}<div><div class="eyebrow">ИСТОРИЯ ПРОЕКТОВ</div><h2>Проект «МАЯК»</h2><p>8–21 июня 2026</p></div></header><button type="button" class="mayak-participants-button-v0536" data-open-mayak-participants="1"><span>🏅</span><span><b>Участники проекта</b><small>${count} участников · золотое достижение «МАЯК»</small></span><i>›</i></button><div class="mayak-results-title-v0536"><h3>🏆 Итоги Royal League</h3><p>Результаты проекта, опубликованные после завершения сезона.</p></div><figure class="mayak-media-frame-v0536"><figcaption>Командный рейтинг</figcaption><div class="mayak-media-status-v0536">Загружаем…</div><img data-mayak-media="leaderboard-team" alt="Командный рейтинг проекта МАЯК"></figure><figure class="mayak-media-frame-v0536"><figcaption>Личный рейтинг</figcaption><div class="mayak-media-status-v0536">Загружаем…</div><img data-mayak-media="leaderboard-players" alt="Личный рейтинг проекта МАЯК"></figure><section class="mayak-media-frame-v0536 compact"><h3>🎵 Песня проекта</h3><div class="mayak-media-status-v0536">Загружаем аудио…</div><audio data-mayak-media="audio" controls preload="metadata"></audio></section><section class="mayak-media-frame-v0536 compact"><h3>🎬 Видео проекта</h3><div class="mayak-media-status-v0536">Загружаем видео…</div><video data-mayak-media="video" controls playsinline preload="metadata"></video></section></section>`);
     hydrateProjectMedia(panel);
+  }
+
+  function renderMayak2Participants() {
+    pushCurrent();
+    const found = mayak2Participants();
+    const cards = typeof participantCard === 'function' ? found.map(participantCard).join('') : '';
+    const panel = showPanel(`<button type="button" class="royal-back-button" data-royal-back="1">← Назад</button><section class="mayak-participants-page-v0536 mayak2-participants-page"><span class="guide-head" hidden aria-hidden="true"></span><header><span>${mayak2Icon()}</span><h2>Участники проекта<br>«МАЯК 2»</h2></header><div class="people-list">${cards || '<div class="empty-state">Участники пока недоступны.</div>'}</div></section>`);
+    try { setupAvatarLoading(panel); } catch (_) {}
+    scheduleDecorate();
+    try { window.RoyalTeamGameColors?.refresh?.(); } catch (_) {}
+    try { window.RoyalAdminBadges?.refresh?.(0); } catch (_) {}
   }
 
   function renderMayakParticipants() {
@@ -264,6 +307,10 @@
   }
 
   document.addEventListener('click', event => {
+    const mayak2ParticipantsButton = event.target?.closest?.('[data-open-mayak2-participants="1"]');
+    if (mayak2ParticipantsButton) {
+      event.preventDefault(); event.stopImmediatePropagation(); renderMayak2Participants(); return;
+    }
     const mayak2 = event.target?.closest?.('[data-open-mayak2-project="1"]');
     if (mayak2) {
       event.preventDefault(); event.stopImmediatePropagation(); renderMayak2Project(); return;
@@ -298,6 +345,8 @@
     get participantIds(){ return projectParticipantIds(); },
     openProject:renderMayakProject,
     openMayak2Project:renderMayak2Project,
+    openMayak2Participants:renderMayak2Participants,
+    get mayak2ParticipantIds(){ return mayak2Participants().map(item => cleanId(item.telegramId)); },
     openParticipants:renderMayakParticipants,
     refresh:scheduleDecorate
   };

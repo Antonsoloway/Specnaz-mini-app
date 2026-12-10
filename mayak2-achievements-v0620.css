@@ -1,0 +1,7 @@
+/* Original project badges form a vertical stack below existing achievements. */
+.mayak2-achievement{display:inline-flex;align-items:center;justify-content:center;order:1000!important;padding:0!important;margin:0!important;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;cursor:pointer;flex:0 0 auto;line-height:0;touch-action:manipulation}
+.mayak2-achievement>img{display:block;width:112px;height:36px;max-width:100%;object-fit:contain}
+.mayak2-achievement:active{transform:scale(.97)}
+.participant-detail-achievement-strip-v0536.has-mayak2{flex-direction:column;align-items:center}
+.participant-detail-achievement-strip-v0536 .mayak2-achievement>img{width:126px;height:40px}
+.mayak2-participants-page>header>span{display:block;width:58px;height:52px;flex:0 0 58px}

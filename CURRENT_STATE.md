@@ -1,3 +1,15 @@
+MAYAK 2: original capsule recovered from saved source; source RGB preserved; exterior transparent. Final validation and activation pending.
+
+## 10.12.2026 — MAYAK 2 participant achievements prepared, NOT published
+
+User requested a MAYAK 2 achievement below the other achievements, and one shared participants page reached from the project page and each award. Owner subsequently limited eligibility to current chat members. Private roster reconciliation: 80 unique supplied Telegram IDs; 76 live admin-base records marked in chat, 2 left, 1 unknown membership, 1 missing from CRM. Only the confirmed 76 are selected in the private candidate; all prior award codes are preserved. No live award registry write has been made.
+
+Frontend v0.6.20 is prepared locally: independent mayak2 registry flag, vertical badge reconciliation that preserves MAYAK 1/admin/rank and removes stale badges, project participants button/count, shared list route, original-profile card rendering, correct back restoration. Registry remains the private achievements.json source; no roster personal data is embedded in public frontend.
+
+The exact capsule was recovered from the previously saved source image. Its RGB pixels are unchanged; only the connected navy exterior is transparent. The separate project emblem remains unchanged.
+
+Private candidate/evidence scripts are in O:/chat gpt/Codex/temp/mayak2-awards-20261210 and the dated roster/reconciliation/eligibility files. Re-read membership and fresh private registry before final activation; never grant by name or include unknown/left records. After image receipt: prepare exact plate, run real visual stack/image tests at 320/390/768, complete CI, publish frontend, then merge only the verified recipient award delta into the latest private registry and verify authenticated runtime projection.
+
 ## 10.12.2026 — MAYAK 2 transparent emblem correction
 
 Owner compared the first MAYAK transparent emblem with the second project's blue square. The prior crop retained the original navy matte, and CSS added the same navy background. Remove both: ship a separate RGBA PNG with deterministic gold/blue alpha extraction and no resampling/redraw; opaque gold source pixels are unchanged. Blue field and internal holes are transparent, as are all four corners. Remove CSS navy backgrounds and image corner rounding, and apply the same soft gold drop shadow as the original MAYAK.
