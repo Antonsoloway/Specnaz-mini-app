@@ -353,3 +353,8 @@ Media, avatar, role and game-card authorization must not regenerate per-particip
 ### Uniform list achievements and membership names (10.12.2026)
 
 Small list awards share the longest existing capsule size, currently 112x36px. Measure visible capsule frames, not transparent PNG padding; retain the original artwork and any small crest ornament. Keep left award alignment and right identity/team alignment. Test both width and height on narrow screens. Membership team names and emblems share one line without truncating or changing raw CRM identity. Font fitting must respond to width/fonts/late image changes, preserve independent links, and require no extra backend requests.
+
+
+### Own awards and award editing (10.12.2026)
+
+Home/My Profile awards use the unique verified raw Telegram ID and the existing authorized snapshot, with no private-data or additional network fetch for display. Project awards open their corresponding projects; keep rank and team actions independent. Pin raw team/game metadata before visual emblem decoration instead of reconstructing identity from decorated text. The award editor must support compatible patch releases and both project codes, reuse authenticated journaled server writes, and update saved client awards only on server confirmation. Test Home and My Profile navigation, actual admin controls, grant/revoke and denied saves for member/admin layouts. Scope browser targets to the active panel or exact own card; await the dedicated participant profile before editing.
