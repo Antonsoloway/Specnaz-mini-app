@@ -155,7 +155,7 @@
   // Show the exact pixels supplied by the owner; crop only the viewport.
   // The gold emblem occupies this rectangle, clear of the white annotation.
   function mayak2Icon() {
-    return '<svg class="mayak2-project-icon" viewBox="960 252 300 264" aria-hidden="true" focusable="false"><image href="assets/projects/mayak2-source.png" x="0" y="0" width="1536" height="864" /></svg>';
+    return '<svg class="mayak2-project-icon" viewBox="966 268 288 242" aria-hidden="true" focusable="false"><image href="assets/projects/mayak2-source.png" x="0" y="0" width="1536" height="864" /></svg>';
   }
 
   function renderMayak2Project() {

@@ -20,7 +20,7 @@ const root=path.resolve(__dirname,'..');
    await page.addScriptTag({content:fs.readFileSync(path.join(root,'app.js'),'utf8').replace(/\nauthenticate\(\);\s*$/,'')});
    await page.addScriptTag({path:path.join(root,'navigation-v0521.js')});
    await page.addScriptTag({path:path.join(root,'project-mayak-v061.js')});
-   await page.evaluate(()=>{snapshotState={participants:[],teams:[]};renderPage('projects');});
+   await page.evaluate(()=>{authState={access:true,role:{title:'Участник'},memberships:[]};snapshotState={participants:[],teams:[]};renderPage('projects');});
    assert.equal(await page.locator('.mayak-project-card-v0536').count(),2);
    await page.locator('[data-open-mayak2-project]').click();
    assert.equal(await page.locator('h2').innerText(),'Проект «МАЯК 2»');
