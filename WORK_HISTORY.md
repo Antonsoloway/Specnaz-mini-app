@@ -1,3 +1,17 @@
+## 10.12.2026 — CRM name protection published, Apps Script v131
+
+User reported a message displayed as Mikhail's name. Live admin База участников!A9 contained the message while Telegram identity B:D remained correct. Restored A9 to Михаил without changing memberships or counters.
+
+Cause: extractStatFields_ accepted arbitrary message bodies as manual names; updateIdentityFields_ then persisted them to A. A preventive patch from 06 November existed only in a local dirty branch and was never deployed. Live v130 confirmed the old parser. No exact initiating webhook was found in the retained log; attribution to a particular sender/date is not claimed.
+
+Published v131 by updating the existing deployment in place after fresh immutable v130/HEAD comparison. Only extractStatFields_ changed in production; 41 other project files remain byte-identical to v130. Ordinary prose cannot populate name/team/nick/role fields; explicit stat, labelled and pipe formats remain supported. All live SERVER_JS syntax checks and parser regressions, including the exact reported text, passed. Rollback: redeploy previous immutable v130; before.json and deployment-before.json are retained privately on the PC.
+
+The live mirror is refreshed from the verified candidate. This also records prior production changes missing from the old main mirror; they are baseline synchronization, not new task changes. Public sync/export refresh and verification are recorded separately below. Native Telegram UI acceptance is not claimed.
+
+Verified after repair: admin and public База участников!A9 both contain Михаил; B:D/E identities remain intact. The regular exporter independently produced public snapshot at 2026-12-10T09:33:20.115Z and private snapshot at 2026-12-10T09:33:36.707Z with the restored name (public dataHash bde70c7f2e98d50ebe8fbb18a83e558245e8c7a399d86121a44c8dc8ae87192a). Public Specnaz points remain 11. The public workbook was repaired in the same one-cell scope because its existing sync had not propagated the admin-only API edit. Direct scripts.run refresh attempts returned NOT_FOUND and are not claimed successful; ordinary scheduled export succeeded independently. Native sheet rendering could not be checked because the cloud browser requires Google sign-in; connector value/format checks passed. Native Telegram profile rendering remains owner acceptance.
+
+Focused checks passed: name-parser regressions (including the incident sentence and explicit formats), 4 source-link cases, 14 false-ack/durability cases, 6 queue/FIFO/retry scenarios, all live server-file syntax and diff whitespace. An additional old chatkeeper-webhook-secret suite has 2 failures: its validator assumes the pre-rotation Script Property declaration (changed before this task in v130), and its global credential regex flags unrelated preexisting worker/src/sosiska-api.js code. These were not changed or hidden; full repository CI is not claimed green.
+
 ## 08.11.2026 — Sosiska departed-player profiles, release v0.6.17 (PR candidate)
 
 The main branch advanced while this feature was being prepared: v0.6.16 is already the published Mayak compatibility release. The Sosiska profile feature is therefore prepared as v0.6.17; no existing release number or module is overwritten.

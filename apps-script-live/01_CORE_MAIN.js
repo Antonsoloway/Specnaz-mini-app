@@ -202,6 +202,10 @@ function processWebhookImmediately_(e) {
         status: 'SETUP_REQUIRED',
         hint: 'Один раз вручную запустите setupRoyalCrmV2()'
       };
+    } else if (event === 'specnaz_native_noop') {
+      // Ordinary Telegram messages and unrelated reactions are audit-only.
+      // Never contend with reputation writes or scan processed-event dedupe.
+      result = { status: 'NATIVE_TELEGRAM_IGNORED' };
     } else {
       lock = LockService.getScriptLock();
 
@@ -220,27 +224,38 @@ function processWebhookImmediately_(e) {
           event_key: eventKey
         };
       } else {
-        player = parsePlayer_(ss, data, event);
+        const specnazNative = event.indexOf('specnaz_native_') === 0;
+        if (specnazNative && typeof SNR_process_ !== 'function') {
+          throw new Error('SPECNAZ_NATIVE_HANDLER_MISSING');
+        }
+        if (!specnazNative) player = parsePlayer_(ss, data, event);
 
-        if (typeof beginPublicDataMutation_ === 'function') {
+        if ((!specnazNative || event === 'specnaz_native_reaction') &&
+            typeof beginPublicDataMutation_ === 'function') {
           beginPublicDataMutation_('webhook:' + event);
           mutationStarted = true;
         }
 
-        result = processWebhook_(ss, player, eventKey);
+        result = specnazNative
+          ? SNR_process_(ss, data, eventKey)
+          : processWebhook_(ss, player, eventKey);
 
         if (result.status !== 'ERROR' && result.status !== 'RETRY_LOCKED') {
-          markProcessedEvent_(
-            ss,
-            eventKey,
-            event,
-            result.tg_id || player.tgId || '',
-            result.status
-          );
+          if (event !== 'specnaz_native_noop') {
+            markProcessedEvent_(
+              ss,
+              eventKey,
+              event,
+              result.tg_id || (player && player.tgId) || data.tg_id || '',
+              result.status
+            );
+          }
 
-          markPublicSyncPending_(
-            'webhook:' + event + ':' + result.status
-          );
+          if (!specnazNative || result.status === 'REPUTATION_UPDATED') {
+            markPublicSyncPending_(
+              'webhook:' + event + ':' + result.status
+            );
+          }
 
           if (
             typeof queueTelegramAvatarRefresh_ === 'function' &&
@@ -1538,10 +1553,17 @@ function extractStatFields_(text) {
   const result = { name: '', team: '', nick: '', role: '', slot: '' };
   if (!text) return result;
 
-  let cleaned = String(text || '').trim()
-    .replace(/^стат\b\s*/i, '')
-    .replace(/^\/stat\b\s*/i, '')
-    .replace(/^\+стат\b\s*/i, '')
+  const rawText = String(text || '').trim();
+  // A plain chat message must never become a CRM display name just because
+  // ChatKeeper labels the incoming event as "stat". A name is accepted from
+  // an explicit stat command, a structured pipe row, a labelled field, or
+  // dedicated manual_name/real_name payload fields handled by parsePlayer_.
+  const explicitStatPrefix = /^(?:стат|\/stat|\+стат)(?=$|[\s:|,;])/i.test(rawText);
+
+  let cleaned = rawText
+    .replace(/^стат(?=$|[\s:|,;])\s*/i, '')
+    .replace(/^\/stat(?=$|[\s:|,;])\s*/i, '')
+    .replace(/^\+стат(?=$|[\s:|,;])\s*/i, '')
     .replace(/^[:|,;.\-—]+/, '')
     .trim();
 
@@ -1549,10 +1571,17 @@ function extractStatFields_(text) {
 
   const directSlot = extractSlotFromText_(cleaned);
   const labeled = extractLabeledFields_(cleaned);
+  const explicitLabeledFields =
+    /(?:^|[\s,;|])(?:имя|name|команда|каманда|ком|тим|team|ник\s*в\s*игре|игровой\s*ник|ник|nickname|роль|role|слот|slot|акк|аккаунт|account)\s*[:=\-—]\s*\S+/i.test(cleaned);
 
-  if (labeled.hasAny) {
+  if (labeled.hasAny && (explicitStatPrefix || explicitLabeledFields)) {
+    // Ordinary prose such as "Имя будет позже" or "Команда у нас сильная"
+    // is not a profile update. Accept implicit labels only inside an explicit
+    // stat command; otherwise require a visible field delimiter.
+    const explicitNameLabel = explicitStatPrefix ||
+      /(?:^|[\s,;|])(?:имя|name)\s*[:=\-—]\s*\S+/i.test(cleaned);
     return {
-      name: labeled.name || '',
+      name: explicitNameLabel ? (labeled.name || '') : '',
       team: labeled.team || '',
       nick: labeled.nick || '',
       role: labeled.role || '',
@@ -1575,7 +1604,10 @@ function extractStatFields_(text) {
 
   if (directSlot && !withoutSlot) return result;
 
-  result.name = withoutSlot || cleaned;
+  // Do not infer a person's CRM name from an arbitrary message body.
+  // Unstructured text is only a name when the sender used the explicit stat
+  // command; pipe-delimited and labelled formats were handled above.
+  result.name = explicitStatPrefix ? (withoutSlot || cleaned) : '';
   return result;
 }
 
@@ -1901,7 +1933,7 @@ function recordSpecnazHistory_(ss, baseSheet, row, oldValue, newValue, source, t
   const history = ss.getSheetByName(SHEET_HISTORY);
   if (!history) return;
 
-  ensureHistoryStructure_(history);
+  ensureHistoryStructureForAppend_(history);
   ensureSpecnazPeriodDivider_(history, new Date());
 
   const targetRow = getHistoryLastContentRow_(history) + 1;
@@ -1969,6 +2001,21 @@ function findLatestHistoryRecordByTgId_(history, tgId) {
   });
 
   return best;
+}
+
+// Appending one award must not reformat the entire existing history grid.
+// Setup/maintenance still use the full formatter. Repair a changed schema first.
+function ensureHistoryStructureForAppend_(sheet) {
+  const expected = [
+    'Дата', 'Аватар', 'Имя', 'Команда', 'Было', 'Стало', 'Добавлено',
+    'Звание', 'Сообщение', 'Источник', 'Строка базы', 'Telegram ID',
+    'Ключ события', 'Тип события', 'Имя для Telegram-ссылки', 'Ссылка сообщения'
+  ];
+  if (sheet.getMaxColumns() >= HISTORY_WIDTH) {
+    const actual = sheet.getRange(1, 1, 1, HISTORY_WIDTH).getDisplayValues()[0];
+    if (expected.every(function(header, i) { return clean_(actual[i]) === header; })) return;
+  }
+  ensureHistoryStructure_(sheet);
 }
 
 function ensureHistoryStructure_(sheet) {
