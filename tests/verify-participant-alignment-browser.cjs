@@ -47,6 +47,9 @@ const metrics=await page.locator('.person-card').first().evaluate(card=>{
 });
 assert.ok(metrics.boxes.length>=2);assert.ok(metrics.boxes.every(b=>Math.abs(b.w-112)<1),JSON.stringify(metrics));assert.ok(metrics.boxes.every(b=>Math.abs(b.h-36)<1),JSON.stringify(metrics));
 assert.ok(metrics.boxes.every(b=>Math.abs(b.x-metrics.boxes[0].x)<1),JSON.stringify(metrics));
+await page.locator('.person-card .membership-pill.team-link>span').first().evaluate(n=>n.insertAdjacentHTML('afterbegin','<img class="rm-team-emblem" src="assets/rm-emblems/136.webp" alt="" data-rm-loaded="1">'));
+await page.waitForFunction(()=>[...document.querySelectorAll('.membership-pill img')].every(i=>i.complete&&i.naturalWidth>0));
+await page.waitForTimeout(100);
 const title=await page.locator('.person-card .membership-pill.team-link>span').first().evaluate(n=>({nowrap:getComputedStyle(n).whiteSpace,fits:n.scrollWidth<=n.clientWidth+1,text:n.textContent}));
 assert.equal(title.nowrap,'nowrap');assert.equal(title.fits,true,JSON.stringify(title));assert.ok(title.text.includes('HAC HE DOGOHYAT'));
 assert.equal(metrics.overflow,false);assert.equal(metrics.textAlign,'right');
