@@ -45,3 +45,12 @@ test('unchanged refresh retains DOM; changed refresh updates once and preserves 
  run('fail=true');await assert.rejects(run('loadSnapshot()'),/offline/);
  assert.equal(run('snapshotState.participants[0].name'),'New');assert.equal(run('renders'),1);
 });
+
+test('denial invalidates in-memory access, pending generation and saved snapshot',()=>{
+ const {run,storage}=fixture();
+ run("let document={body:{innerHTML:''}};function emitAppLifecycle(){};function esc(v){return v};authState={access:true,user:{telegramId:'1'}};sessionToken='session';snapshotState={participants:[],teams:[]};persistSnapshotCache(snapshotState)");
+ run(source.slice(source.indexOf('function showDenied('),source.indexOf('function showFatal(')));
+ run("showDenied('Closed')");
+ assert.equal(run('authState'),null);assert.equal(run('snapshotState'),null);assert.equal(run('sessionToken'),'');
+ assert.equal(run('snapshotRequestGeneration'),1);assert.equal(storage.size,0);
+});

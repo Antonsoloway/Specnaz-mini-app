@@ -164,6 +164,7 @@ function setActiveNav(page) {
 
 function showDenied(message) {
   clearSnapshotCache();
+  authState = null;
   snapshotState = null;
   snapshotContentSignature = '';
   sessionToken = '';
