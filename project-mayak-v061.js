@@ -152,8 +152,19 @@
     return panel;
   }
 
+  // Show the exact pixels supplied by the owner; crop only the viewport.
+  // The gold emblem occupies this rectangle, clear of the white annotation.
+  function mayak2Icon() {
+    return '<svg class="mayak2-project-icon" viewBox="966 268 288 242" aria-hidden="true" focusable="false"><image href="assets/projects/mayak2-source.png" x="0" y="0" width="1536" height="864" /></svg>';
+  }
+
+  function renderMayak2Project() {
+    pushCurrent();
+    showPanel(`<button type="button" class="royal-back-button" data-royal-back="1">← Назад</button><section class="mayak-project-page-v0536 mayak2-project-page"><header class="mayak-project-hero-v0536">${mayak2Icon()}<div><div class="eyebrow">ИСТОРИЯ ПРОЕКТОВ</div><h2>Проект «МАЯК 2»</h2><p>23 ноября — 7 декабря 2026</p></div></header><div class="empty-state mayak2-project-empty">Материалы проекта появятся позже.</div></section>`);
+  }
+
   function renderProjectsIndex() {
-    showPanel(`<button type="button" class="royal-back-button" data-royal-back="1">← Назад</button><section class="mayak-projects-index-v0536"><div class="mayak-projects-head-v0536"><h2>Проекты</h2><p>История проектов Чата Победителей.</p></div><button type="button" class="mayak-project-card-v0536" data-open-mayak-project="1"><span class="mayak-project-card-icon-v0536">${lighthouseSvg('project-card')}</span><span><b>Проект «МАЯК»</b><small>8–21 июня 2026</small></span><i>›</i></button></section>`);
+    showPanel(`<button type="button" class="royal-back-button" data-royal-back="1">← Назад</button><section class="mayak-projects-index-v0536"><div class="mayak-projects-head-v0536"><h2>Проекты</h2><p>История проектов Чата Победителей.</p></div><button type="button" class="mayak-project-card-v0536" data-open-mayak-project="1"><span class="mayak-project-card-icon-v0536">${lighthouseSvg('project-card')}</span><span><b>Проект «МАЯК»</b><small>8–21 июня 2026</small></span><i>›</i></button><button type="button" class="mayak-project-card-v0536 mayak2-project-card" data-open-mayak2-project="1"><span class="mayak-project-card-icon-v0536 mayak2-project-card-icon">${mayak2Icon()}</span><span><b>Проект «МАЯК 2»</b><small>23 ноября — 7 декабря 2026</small></span><i>›</i></button></section>`);
   }
 
   async function mediaObjectUrl(asset) {
@@ -253,6 +264,10 @@
   }
 
   document.addEventListener('click', event => {
+    const mayak2 = event.target?.closest?.('[data-open-mayak2-project="1"]');
+    if (mayak2) {
+      event.preventDefault(); event.stopImmediatePropagation(); renderMayak2Project(); return;
+    }
     const project = event.target?.closest?.('[data-open-mayak-project="1"]');
     if (project) {
       event.preventDefault(); event.stopImmediatePropagation(); renderMayakProject(); return;
@@ -282,6 +297,7 @@
     version:VERSION,
     get participantIds(){ return projectParticipantIds(); },
     openProject:renderMayakProject,
+    openMayak2Project:renderMayak2Project,
     openParticipants:renderMayakParticipants,
     refresh:scheduleDecorate
   };
