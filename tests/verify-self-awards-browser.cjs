@@ -55,7 +55,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
   if(out)await page.screenshot({path:path.join(out,`self-home-${width}.png`),fullPage:true});
   if(width!==320){
    await page.evaluate(()=>window.RoyalAdminV0600.open());await page.waitForSelector('[data-admin-edit-mode]');
-   await page.locator('[data-admin-edit-mode]').click();await page.waitForSelector('[data-admin-edit-participant]');
+   await page.locator('[data-admin-edit-mode]').click();await page.waitForSelector('[data-admin-edit-participant]',{state:'attached'});await page.locator('[data-admin-participant]>summary').first().click();
    await page.locator('[data-admin-edit-participant]').first().click();await page.waitForSelector('[data-admin-achievements-toggle]');
    await page.locator('[data-admin-achievements-toggle]').click();
    const first=page.locator('[data-achievement-code="mayak"]'),second=page.locator('[data-achievement-code="mayak2"]');
