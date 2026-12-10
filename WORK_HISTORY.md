@@ -1,3 +1,7 @@
+## 10.12.2026 — MAYAK 2 icon visibility hotfix published
+
+Owner reported blank navy icon in Telegram after v0.6.19. Switched nested SVG raster to direct lossless PNG crop; preserved original pixels. Prior DOM-only check was inadequate. New browser checks require decode(), 288px natural width and >8% painted gold pixels at 320/390/768. All356 application checks and PR117 CI passed. Merge1db505520915a26e14faafb47f0ba019c3762cfd; launch/module/style cache20261210-mayak2-png1. Live7 files returned200 and match reviewed source. Receipt: O:/chat gpt/Codex/worktrees/mayak2-icon-20261210/docs/MAYAK2_ICON_FIX_20261210.json. Owner Telegram recheck remains pending.
+
 ## 10.12.2026 — MAYAK 2 icon visibility hotfix
 
 Owner's Telegram screenshot showed the navy icon square without the gold emblem. The prior check asserted only SVG element attachment and did not verify decoded/painted raster content. Replace the SVG image reference with a normal img using a lossless 288x242 PNG crop of the same source (966,268,1254,510), with no resampling or generated artwork. Pixel equality against the original crop is verified. Bump active module/style and launch cache keys to 20261210-mayak2-png1.
