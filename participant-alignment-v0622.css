@@ -45,3 +45,6 @@
 :is(.person-main,.team-member-main,.directory-person-main) .participant-name-achievements-row>:is(.person-title,strong){grid-column:2;grid-row:1;align-self:center}
 :is(.person-main,.team-member-main,.directory-person-main)>:not(.participant-name-achievements-row):not(.directory-person-head),.directory-person-head>:not(.participant-name-achievements-row){grid-column:2;min-width:0;text-align:right}
 @media(max-width:360px){:is(.person-card,.team-member,.directory-person-card){grid-template-columns:105px minmax(0,1fr);column-gap:10px}}
+/* Heroes retain their existing narrow score/avatar grid and readable full-width name. */
+#panel .hero-main{display:block}
+#panel .hero-main .participant-achievements-row{align-items:flex-start!important;margin-left:0!important;max-width:100%!important}
