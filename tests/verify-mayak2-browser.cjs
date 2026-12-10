@@ -1,0 +1,40 @@
+const {chromium}=require('playwright');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+(async()=>{
+ const browser=await chromium.launch({headless:true,executablePath:process.env.ROYAL_CHROMIUM_PATH||undefined,args:['--no-sandbox']});
+ try{
+  for(const width of [320,390,768]){
+   const page=await browser.newPage({viewport:{width,height:900}}),errors=[],requests=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.route('https://mayak-fixture.test/**',route=>{
+    const name=new URL(route.request().url()).pathname.slice(1);
+    requests.push(name);
+    if(name==='assets/projects/mayak2-source.png')return route.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(root,name))});
+    return route.abort();
+   });
+   await page.setContent('<base href="https://mayak-fixture.test/"><main class="app"><section id="panel" class="panel"></section></main><nav class="bottom-nav"></nav>');
+   const html=fs.readFileSync(path.join(root,'app-v0619.html'),'utf8');
+   for(const m of html.matchAll(/<link[^>]+href="([^?]+\.css)/g))await page.addStyleTag({path:path.join(root,m[1])});
+   await page.evaluate(()=>{window.__ROYAL_BUILD__='0.6.19';window.Telegram={WebApp:{BackButton:{show(){},hide(){},onClick(){},offClick(){}}}};});
+   await page.addScriptTag({content:fs.readFileSync(path.join(root,'app.js'),'utf8').replace(/\nauthenticate\(\);\s*$/,'')});
+   await page.addScriptTag({path:path.join(root,'navigation-v0521.js')});
+   await page.addScriptTag({path:path.join(root,'project-mayak-v061.js')});
+   await page.evaluate(()=>{snapshotState={participants:[],teams:[]};renderPage('projects');});
+   assert.equal(await page.locator('.mayak-project-card-v0536').count(),2);
+   await page.locator('[data-open-mayak2-project]').click();
+   assert.equal(await page.locator('h2').innerText(),'Проект «МАЯК 2»');
+   assert.equal(await page.locator('.mayak2-project-page header p').innerText(),'23 ноября — 7 декабря 2026');
+   assert.equal(await page.locator('[data-mayak-media]').count(),0);
+   await page.locator('.mayak2-project-icon image').waitFor({state:'attached'});
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'no horizontal overflow at '+width);
+   if(process.env.MAYAK2_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.MAYAK2_SCREENSHOT_DIR,'mayak2-'+width+'.png')});
+   await page.locator('[data-royal-back]').click();
+   assert.equal(await page.locator('.mayak-project-card-v0536').count(),2,'back returns to both projects');
+   assert.equal(await page.locator('[data-open-mayak-project]').count(),1,'original project remains');
+   assert.ok(requests.every(x=>x==='assets/projects/mayak2-source.png'));
+   assert.deepEqual(errors,[]);await page.close();
+  }
+  console.log('MAYAK 2: original raster, both projects, empty detail, back navigation and 320/390/768 layouts PASS');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e.message);process.exit(1);});

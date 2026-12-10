@@ -1,0 +1,43 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+const root = path.resolve(__dirname, '..');
+function fixture() {
+  const panel={innerHTML:'',hidden:true,querySelectorAll:()=>[]};
+  const history=[],listeners={};
+  let requests=0;
+  const context={window:{__ROYAL_BUILD__:'0.6.19',setTimeout:()=>0,addEventListener:()=>{},RoyalNav:{pushCurrent:()=>history.push(panel.innerHTML),enhanceVisibleBack:()=>{}}},document:{body:{classList:{add:()=>{}}},getElementById:id=>id==='panel'?panel:null,querySelector:()=>null,querySelectorAll:()=>[],addEventListener:(name,fn)=>{listeners[name]=fn;}},renderPage:()=>{},requestAnimationFrame:()=>{},fetch:()=>{requests++;throw Error('Unexpected request');},console};
+  vm.runInNewContext(fs.readFileSync(path.join(root,'project-mayak-v061.js'),'utf8'),context);
+  return {context,panel,history,listeners,get requests(){return requests;}};
+}
+test('projects open MAYAK 2 independently and retain the original project on return',()=>{
+ const f=fixture();f.context.renderPage('projects');const index=f.panel.innerHTML;
+ assert.match(index,/Проект «МАЯК»/);assert.match(index,/8–21 июня 2026/);
+ assert.match(index,/Проект «МАЯК 2»/);assert.match(index,/23 ноября — 7 декабря 2026/);
+ const attrs=[];f.listeners.click({target:{closest:selector=>selector.includes('data-open-mayak2-project')?{}:null},preventDefault:()=>attrs.push('prevent'),stopImmediatePropagation:()=>attrs.push('stop')});
+ assert.deepEqual(attrs,['prevent','stop']);assert.equal(f.history.at(-1),index);
+ assert.match(f.panel.innerHTML,/Проект «МАЯК 2»/);assert.match(f.panel.innerHTML,/Материалы проекта появятся позже/);
+ assert.doesNotMatch(f.panel.innerHTML,/data-mayak-media|data-open-mayak-participants/);
+ assert.equal(f.requests,0,'empty new project must not request old media or participants');
+ f.panel.innerHTML=f.history.pop();assert.equal(f.panel.innerHTML,index);
+ f.context.window.RoyalMayak.openProject();assert.match(f.panel.innerHTML,/Проект «МАЯК»/);assert.match(f.panel.innerHTML,/leaderboard-team/);
+});
+test('current release retains all prior modules and Telegram launch parameters',()=>{
+ const old=fs.readFileSync(path.join(root,'app-v0618.html'),'utf8');
+ const current=fs.readFileSync(path.join(root,'app-v0619.html'),'utf8');
+ for(const match of old.matchAll(/(?:src|href)="([^"?]+\.(?:js|css))/g))assert.ok(current.includes(match[1]),match[1]);
+ for(const entry of ['app.html','index.html']){
+  const s=fs.readFileSync(path.join(root,entry),'utf8');assert.match(s,/app-v0619\.html/);assert.match(s,/\.hash/);assert.match(s,/\.search/);
+ }
+ assert.match(current,/project-mayak2-v0619\.css/);assert.match(current,/changelog-v0619\.js/);
+});
+test('project icon uses the unchanged owner raster and crops outside the white mark',()=>{
+ const bytes=fs.readFileSync(path.join(root,'assets/projects/mayak2-source.png'));
+ assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),'5fd2770cc8e7ba4690e81eabafc0833ded5839dea4b7fde5001ef8aaebada9ea');
+ const f=fixture();f.context.window.RoyalMayak.openMayak2Project();
+ assert.match(f.panel.innerHTML,/viewBox="960 252 300 264"/);assert.match(f.panel.innerHTML,/assets\/projects\/mayak2-source\.png/);
+});
