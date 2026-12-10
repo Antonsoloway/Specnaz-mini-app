@@ -60,12 +60,14 @@
 .participant-achievements-row .mayak-achievement-v0536{font-family:inherit;font-size:11px;font-weight:900;line-height:1;padding:0 8px!important}
 .participant-achievements-row .rank-badge--compact .rank-label{flex:1;justify-content:center;min-width:0;font-size:9px}
 /* The original PNG includes transparent padding: size the visible alpha bounds,
-   not just its image element. Bounds: x5..619, y7..208 of a 626x216 image. */
-.participant-achievements-row .mayak2-achievement{position:relative;overflow:hidden}
+   not just its image element. Capsule bounds: x5..619, y29..208 of a 626x216 image. The small lighthouse crown stays above the frame. */
+.participant-achievements-row .mayak2-achievement{position:relative;overflow:visible}
 .participant-achievements-row .mayak2-achievement>img{
-  position:absolute;max-width:none!important;width:calc(112px * 626 / 614)!important;height:calc(36px * 216 / 201)!important;
-  left:calc(-112px * 5 / 614);top:calc(-36px * 7 / 201);object-fit:fill
+  position:absolute;max-width:none!important;width:calc(112px * 626 / 614)!important;height:calc(36px * 216 / 179)!important;
+  left:calc(-112px * 5 / 614);top:calc(-36px * 29 / 179);object-fit:fill
 }
 /* The emblem and complete CRM team name always share one line. */
 .membership-pill.team-link>span{display:block!important;width:100%;min-width:0;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;text-overflow:clip;overflow:visible;line-height:1.25}
 .membership-pill.team-link>span :is(.rm-team-name,.rk-team-name){white-space:nowrap!important;overflow-wrap:normal!important}
+
+.participant-achievements-row,.participant-achievements-row .participant-achievements-future-slot{gap:8px!important}
