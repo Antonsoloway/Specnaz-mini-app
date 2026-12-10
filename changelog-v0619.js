@@ -3,7 +3,7 @@
   const VERSION='0.6.19';
   const sections=[{title:'Проект «МАЯК 2»',changes:[
     'В «Проектах» появилась отдельная страница «МАЯК 2»: 23 ноября — 7 декабря 2026.',
-    'Значок перенесён из утверждённого изображения. Материалы проекта будут добавлены позже.'
+    'Исправлено отображение исходного значка в Telegram. Значок перенесён из утверждённого изображения. Материалы проекта будут добавлены позже.'
   ]}];
   const previous=Array.isArray(window.RoyalChangelog?.releases)
     ? window.RoyalChangelog.releases.filter(item=>String(item?.version||'')!==VERSION):[];
