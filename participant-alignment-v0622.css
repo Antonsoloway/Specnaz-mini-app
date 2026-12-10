@@ -33,7 +33,7 @@
 /* Let the information flow beside the stack instead of below its tallest row. */
 :is(.person-main,.team-member-main,.hero-main){display:grid;grid-template-columns:minmax(0,112px) minmax(0,1fr);column-gap:10px;align-items:start}
 :is(.person-main,.team-member-main,.hero-main)>.participant-name-achievements-row{display:contents}
-:is(.person-main,.team-member-main,.hero-main)>.participant-name-achievements-row>.participant-achievements-row{grid-row:1 / span 8}
+:is(.person-main,.team-member-main,.hero-main)>.participant-name-achievements-row>.participant-achievements-row{grid-row:1 / span 4}
 :is(.person-main,.team-member-main,.hero-main)>:not(.participant-name-achievements-row){grid-column:2;min-width:0}
 @media(max-width:360px){:is(.person-main,.team-member-main,.hero-main){grid-template-columns:minmax(0,105px) minmax(0,1fr);column-gap:7px}}
 /* Share the avatar column with awards, leaving identity room even on 320px phones. */
@@ -41,7 +41,7 @@
 :is(.person-card,.team-member,.directory-person-card)>:is(.person-avatar-wrap,.directory-avatar){grid-column:1;grid-row:1}
 :is(.person-main,.team-member-main,.directory-person-main),.directory-person-head{display:contents}
 :is(.person-main,.team-member-main,.directory-person-main) .participant-name-achievements-row{display:contents}
-:is(.person-main,.team-member-main,.directory-person-main) .participant-name-achievements-row>.participant-achievements-row{grid-column:1;grid-row:2 / span 8;width:112px}
+:is(.person-main,.team-member-main,.directory-person-main) .participant-name-achievements-row>.participant-achievements-row{grid-column:1;grid-row:2 / span 4;width:112px}
 :is(.person-main,.team-member-main,.directory-person-main) .participant-name-achievements-row>:is(.person-title,strong){grid-column:2;grid-row:1;align-self:center}
 :is(.person-main,.team-member-main,.directory-person-main)>:not(.participant-name-achievements-row):not(.directory-person-head),.directory-person-head>:not(.participant-name-achievements-row){grid-column:2;min-width:0;text-align:right}
 @media(max-width:360px){:is(.person-card,.team-member,.directory-person-card){grid-template-columns:105px minmax(0,1fr);column-gap:10px}}
