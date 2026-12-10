@@ -5,7 +5,7 @@
  const labels={checking:'Проверка…',online:'Онлайн',offline:'Офлайн',busy:'Занят',unknown:'Нет связи'};
  let owner='',generation=0,controller=null,refreshTimer=null,expiryTimer=null,updated=0,records=new Map();
  const session=()=>typeof sessionToken==='undefined'?'':sessionToken;
- const admin=()=>typeof authState!=='undefined'&&!!(authState?.role?.isChatAdmin||authState?.role?.code==='admin'||authState?.permissions?.canManageAll);
+ const admin=()=>typeof authState!=='undefined'&&authState?.role?.isChatAdmin!==false&&!!(authState?.role?.isChatAdmin||authState?.role?.code==='admin'||authState?.permissions?.canManageAll);
  const cards=()=>[...document.querySelectorAll('[data-agent-id]')];
  const visible=()=>!document.hidden&&admin()&&!!session()&&cards().length>0;
  function stop(clear=false){

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source = fs.readFileSync(new URL('../music-playlist-v061.js', import.meta.url),'utf8');
-const html = fs.readFileSync(new URL('../app-v0620.html',import.meta.url),'utf8');
+const html = fs.readFileSync(new URL('../app-v0621.html',import.meta.url),'utf8');
 for (const build of ['0.6.1','0.6.15','0.6.16','0.6.17','0.6.18']) {
   const timers=[];
   const handlers={};
@@ -34,10 +34,10 @@ for (const build of ['0.5.59','1.0.0','',null]) {
 }
 for (const entry of ['app.html','index.html']) {
   const source=fs.readFileSync(new URL('../'+entry,import.meta.url),'utf8');
-  assert.match(source,/20261210-mayak2-awards1/);
-  assert.match(source,/app-v0620\.html/);
+  assert.match(source,/20261210-startup-cache2/);
+  assert.match(source,/app-v0621\.html/);
   assert.match(source,/\.hash/);
 }
-assert.match(html,/music-playlist-v061\.js\?v=20261116-v0617-music-compat1/);
+assert.match(html,/music-playlist-v061\.js\?v=20261210-startup-cache2/);
 assert.doesNotMatch(html,/music-playlist-v061\.js\?v=20260824-v061-music-playlist1/);
 console.log('PASS music playlist 0.6.x build compatibility, installation and cache bust (9 checks)');
