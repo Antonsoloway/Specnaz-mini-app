@@ -1,3 +1,4 @@
+import {internalReadSnapshotResponse} from './protected-read-response.js';
 import currentWorker from './entry-v1310.js';
 
 const WRAPPER_VERSION = '1.32.1';
@@ -174,15 +175,7 @@ async function readPrivateCachedAvatar(env, fileId) {
 }
 
 async function authorizeSnapshot(request, env, ctx) {
-  const url = new URL(request.url);
-  url.pathname = '/snapshot';
-  url.search = '';
-  const headers = new Headers();
-  const authorization = request.headers.get('Authorization');
-  const origin = request.headers.get('Origin');
-  if (authorization) headers.set('Authorization', authorization);
-  if (origin) headers.set('Origin', origin);
-  return currentWorker.fetch(new Request(url.toString(), { method: 'GET', headers }), env, ctx);
+  return internalReadSnapshotResponse(request, env);
 }
 
 async function getLatestProfilePhotoFileId(telegramId, botToken) {

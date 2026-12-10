@@ -1,3 +1,9 @@
+## 10.12.2026 — Worker 1.44 protected-read optimization candidate
+
+Owner requested identifying expensive Worker requests and optimizing them. Complete-chain profiling with 257 fixture participants reproduced 259 WebCrypto signatures for one original MAYAK asset and for own-role lookup. Public/admin game-card authorization additionally built complete enriched CRM responses. Candidate removes that work from small protected reads, reuses exact-request checks, coalesces only currently pending membership probes, preserves fresh per-invocation access/role decisions and canonical RM/RK bindings. Frontend/cache stays 0.6.21. See docs/WORKER_PROTECTED_READ_OPTIMIZATION_20261210.md for measured operation counts and limits of evidence.
+
+Worker target: src/entry-v1440.js, health 1.44.0 / protectedReads=request-scoped-auth+direct-team-binding-v1. No credential/binding/namespace/migration/plan/timeout changes. 375 app contracts PASS; protected-read workerd fixture PASS. Full CI/deployment/readback pending. Real signed production-account acceptance is not yet claimed.
+
 ## 10.12.2026 — Restore v0.6.21; failures PRE-DATE this release
 
 Owner explicitly clarified that live team/media failures already existed before the cached-startup update. The attempted rollback was an incorrect mitigation assumption. Restore the reviewed v0.6.21 application source (release tree from 652fb26), retaining incident history. Do not remove caching or roll back the frontend again on this evidence.

@@ -1,3 +1,4 @@
+import {authorizeProtectedRead} from './index.js';
 import currentWorker from './entry-v190.js';
 
 const WRAPPER_VERSION = '1.10.0';
@@ -91,15 +92,7 @@ async function handleMayakMedia(request, env, ctx) {
 }
 
 async function authorizeViaSnapshot(request, env, ctx) {
-  const url = new URL(request.url);
-  url.pathname = '/snapshot';
-  url.search = '';
-  const headers = new Headers();
-  const authorization = request.headers.get('Authorization');
-  const origin = request.headers.get('Origin');
-  if (authorization) headers.set('Authorization', authorization);
-  if (origin) headers.set('Origin', origin);
-  return currentWorker.fetch(new Request(url.toString(), { method:'GET', headers }), env, ctx);
+  return authorizeProtectedRead(request, env);
 }
 
 function encodePath(path) {

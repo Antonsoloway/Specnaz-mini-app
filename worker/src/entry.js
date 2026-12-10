@@ -1,3 +1,5 @@
+import {loadPrivateSnapshotCached} from './private-snapshot-cache.js';
+import {authorizeProtectedRead} from './index.js';
 import baseWorker from './index.js';
 
 const WRAPPER_VERSION = '1.2.1';
@@ -203,17 +205,7 @@ async function handleTeamPhoto(request, env, ctx, url) {
 }
 
 async function authorizeProtectedRequest(request, env, ctx) {
-  const sourceUrl = new URL(request.url);
-  sourceUrl.pathname = '/snapshot';
-  sourceUrl.search = '';
-
-  const headers = new Headers();
-  const authorization = request.headers.get('Authorization');
-  const origin = request.headers.get('Origin');
-  if (authorization) headers.set('Authorization', authorization);
-  if (origin) headers.set('Origin', origin);
-
-  return baseWorker.fetch(new Request(sourceUrl.toString(), { method: 'GET', headers }), env, ctx);
+  return authorizeProtectedRead(request, env);
 }
 
 function mediaResponse(authResponse, bytes, contentType, cacheState) {
@@ -302,19 +294,7 @@ async function writeMediaToGitHub(env, path, bytes, message) {
 }
 
 async function loadPrivateSnapshot(env) {
-  const { repo, branch } = repoConfig(env);
-  const path = String(env.DATA_PATH || 'snapshot.json').trim();
-  const encodedPath = path.split('/').map(encodeURIComponent).join('/');
-  const response = await fetch(`https://api.github.com/repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`, {
-    headers: githubHeaders(env),
-    cache: 'no-store'
-  });
-
-  if (!response.ok) throw new Error(`snapshot ${response.status}`);
-  const body = await response.json();
-  const encoded = String(body?.content || '').replace(/\s+/g, '');
-  if (!encoded) throw new Error('snapshot empty');
-  return JSON.parse(new TextDecoder().decode(base64ToBytes(encoded)));
+  return loadPrivateSnapshotCached(env);
 }
 
 async function getFreshProfilePhotoFileId(telegramId, botToken) {

@@ -1,3 +1,4 @@
+import {internalReadSnapshotResponse} from './protected-read-response.js';
 import currentWorker from './entry.js';
 
 const WRAPPER_VERSION = '1.2.2';
@@ -33,22 +34,7 @@ async function handleTeamPhotoRaw(request, env, ctx, url) {
 
   // Reuse the existing protected /snapshot endpoint for authorization and
   // team allow-list validation. No auth logic is duplicated here.
-  const snapshotUrl = new URL(request.url);
-  snapshotUrl.pathname = '/snapshot';
-  snapshotUrl.search = '';
-
-  const authHeaders = new Headers();
-  const authorization = request.headers.get('Authorization');
-  const origin = request.headers.get('Origin');
-  if (authorization) authHeaders.set('Authorization', authorization);
-  if (origin) authHeaders.set('Origin', origin);
-
-  const snapshotResponse = await currentWorker.fetch(
-    new Request(snapshotUrl.toString(), { method: 'GET', headers: authHeaders }),
-    env,
-    ctx
-  );
-
+  const snapshotResponse = await internalReadSnapshotResponse(request, env);
   if (!snapshotResponse.ok) return snapshotResponse;
 
   let payload;
