@@ -178,7 +178,7 @@
   if (typeof loadSnapshot === 'function') {
     const nativeLoadSnapshot = loadSnapshot;
     loadSnapshot = async function() {
-      const result = await nativeLoadSnapshot();
+      const result = await nativeLoadSnapshot.apply(this, arguments);
       schedule(0);
       return result;
     };

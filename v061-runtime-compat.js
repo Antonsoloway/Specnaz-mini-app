@@ -69,11 +69,6 @@
       reloadSnapshot: async () => {
         if (typeof loadSnapshot !== 'function') return null;
         const snapshot = await loadSnapshot(true);
-        try {
-          if (typeof activePage !== 'undefined' && activePage !== 'home' && typeof renderPage === 'function') {
-            renderPage(activePage);
-          }
-        } catch (_) {}
         return snapshot;
       }
     };

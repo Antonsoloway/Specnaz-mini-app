@@ -1,3 +1,11 @@
+## 2026-12-10 — Snapshot cache follow-up, NOT RELEASED
+
+Startup candidate now restores the authorized public CRM snapshot from a bounded 24-hour local cache after fresh /auth access approval, then refreshes in background. Scope includes API, verified user, role and memberships; no session token or admin-data response is stored. Scope mismatch/corrupt/expired cache is discarded. Snapshot 401/403 closes access and purges the cache. Network failures retain the saved data. Identical refresh keeps object/DOM identity; changed snapshot renders the open section once. Removed duplicate runtime reload rendering. Four focused Node checks pass; syntax checks pass. Full browser validation is blocked here: Chromium binary missing and Playwright download denied by network. No production publication claimed. Existing pending startup/MAYAK changes remain pending.
+
+## 2026-12-10 Startup optimization investigation — NOT RELEASED
+
+Video upload/3442.mp4: approximately 30 seconds before home, battle-base fallback, delayed MAYAK image, missing admin agents. Isolated checkout startup-opt from ada86c2. Draft app-v0620 loads ordered external scripts with defer, versions all local JS/CSS coherently, preloads MAYAK images. No production changes. App suite has one expected cache-key assertion mismatch in music-playlist-build-compat; other checks pass. Requires real full-page browser testing with delayed auth and cold cache, rights/session refresh audit, API compatibility and backend timing before release. Do not equate role title with verified isChatAdmin or bypass membership.
+
 MAYAK 2: original capsule recovered from saved source; source RGB preserved; exterior transparent. Final validation and activation pending.
 
 ## 10.12.2026 — MAYAK 2 participant achievements prepared, NOT published

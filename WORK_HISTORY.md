@@ -1298,3 +1298,7 @@ Application contracts352/352 PASS; browser both games320/390/768 PASS; existing
 chart player profile browser suite PASS. Mandatory CI pending. SOURCE/OFFLINE_PASS,
 not published; production unchanged. New entrypointapp-v0618.html and matching
 changelog retain installed Mayak/battle/music modules and Telegram query/hash.
+
+## 2026-12-10 — User request: cached opening with background refresh
+
+In startup-opt candidate, app.js had no persisted snapshot restoration and unconditionally rerendered the open page after a snapshot fetch. Added scoped public snapshot cache, 24-hour expiry, fresh auth prerequisite, identity/role/membership matching, graceful storage failures, no credential persistence. Warm snapshot signals readiness before the background request completes. Equal content retains snapshot object and DOM; changed data renders once; offline errors preserve saved content. Explicit 401/403 purges and closes access. Removed duplicate reload rendering in app.js/runtime compat. Added tests/snapshot-startup-cache.test.cjs to CI: 4 checks PASS for restoration/isolation/expiry/rights/storage, credentials, unchanged/changed/offline updates. Syntax PASS. Browser runner could not launch because installed Chromium target is missing; browser download was denied by network. NOT RELEASED; no claim of Telegram acceptance or complete asset/media caching. Broader UI section/media cache audit still required before release.

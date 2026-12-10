@@ -5,6 +5,7 @@
   let checkPromise = null;
   let retryTimer = 0;
   let retryCount = 0;
+  let authGeneration = 0;
 
   function cleanId(value) {
     const text = String(value == null ? '' : value).trim().replace(/\.0$/, '');
@@ -21,12 +22,16 @@
 
   function markAuthAdmin(value) {
     if (!authState || typeof value !== 'boolean') return;
+    const previous = authState.role?.isChatAdmin;
     authState.role = { ...(authState.role || {}), isChatAdmin: value };
     if (value) {
       authState.permissions = { ...(authState.permissions || {}), canManageAll: true };
     } else {
       authState.permissions = { ...(authState.permissions || {}), canManageAll: false };
     }
+    const battle = document.querySelector('[data-admin-only="battle-base"]');
+    if (battle) { battle.hidden = !value; battle.setAttribute('aria-hidden', String(!value)); }
+    if (previous !== value) window.dispatchEvent(new CustomEvent('royal:admin-access-changed', {detail:{isChatAdmin:value}}));
   }
 
   function ensureTile() {
@@ -76,6 +81,7 @@
       return null;
     }
 
+    const generation = authGeneration, token = sessionToken;
     checkPromise = (async () => {
       let nextEligibility = null;
       try {
@@ -98,6 +104,7 @@
         nextEligibility = await protectedAdminFallback();
       }
 
+      if (generation !== authGeneration || token !== sessionToken) return null;
       eligibility = nextEligibility;
       if (eligibility === true) {
         retryCount = 0;
@@ -110,11 +117,12 @@
       } else {
         // Network/backend transient: keep state unknown and retry. Never turn a
         // temporary failure into a persistent "not admin" UI state.
-        removeTile();
-        scheduleRetry(retryCount < 8 ? 500 : 1500);
+        if (authState?.role?.isChatAdmin === true) { eligibility = true; ensureTile(); }
+        else removeTile();
+        scheduleRetry(retryCount < 8 ? 1000 : 5000);
       }
       return eligibility;
-    })().finally(() => { checkPromise = null; });
+    })().finally(() => { checkPromise = null; if (generation !== authGeneration) scheduleRetry(1); });
 
     return checkPromise;
   }
@@ -124,9 +132,10 @@
     const nativeRenderAuth = renderAuth;
     renderAuth = function adminEligibilityRenderAuth(data) {
       const result = nativeRenderAuth(data);
-      eligibility = null;
+      authGeneration += 1;
+      eligibility = typeof data?.role?.isChatAdmin === 'boolean' ? data.role.isChatAdmin : null;
       retryCount = 0;
-      removeTile();
+      ensureTile();
       setTimeout(() => check(true), 0);
       return result;
     };
@@ -151,7 +160,10 @@
 
   // First probe is intentionally delayed enough for normal auth startup, but a
   // missing token still remains UNKNOWN and is retried instead of denied.
-  setTimeout(() => { removeTile(); check(false); }, 250);
+  setTimeout(() => {
+    if (eligibility === null && typeof authState?.role?.isChatAdmin === 'boolean') eligibility = authState.role.isChatAdmin;
+    ensureTile(); check(true);
+  }, 250);
   setTimeout(() => { if (eligibility !== true) check(true); }, 1000);
   setTimeout(() => { if (eligibility !== true) check(true); }, 2500);
 

@@ -19,6 +19,35 @@ const protectedMediaLoads = new Map();
 const protectedMediaGenerations = new Map();
 const protectedMediaAssets = new Set(['background-v0600']);
 
+// Cache only the authorized CRM projection; sessions and admin payloads stay in memory.
+const SNAPSHOT_CACHE_KEY = 'royal:crm-snapshot:v1';
+const SNAPSHOT_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
+function snapshotCacheScope(data) {
+  const id = String(data?.user?.telegramId || data?.user?.participantKey || '');
+  return data?.access === true && id ? JSON.stringify([API_URL, id, data.role || {}, data.memberships || []]) : '';
+}
+function clearSnapshotCache() {
+  try { localStorage.removeItem(SNAPSHOT_CACHE_KEY); } catch (_) {}
+}
+function restoreSnapshotCache(data) {
+  const scope = snapshotCacheScope(data);
+  try {
+    const saved = JSON.parse(localStorage.getItem(SNAPSHOT_CACHE_KEY) || 'null');
+    const age = Date.now() - Number(saved?.savedAt);
+    if (!scope || saved?.scope !== scope || !Number.isFinite(age) || age < 0 || age > SNAPSHOT_CACHE_MAX_AGE ||
+        !Array.isArray(saved?.snapshot?.participants) || !Array.isArray(saved?.snapshot?.teams)) {
+      clearSnapshotCache(); return false;
+    }
+    snapshotState = saved.snapshot;
+    return true;
+  } catch (_) { clearSnapshotCache(); return false; }
+}
+function persistSnapshotCache(snapshot) {
+  const scope = snapshotCacheScope(authState);
+  if (!scope || !Array.isArray(snapshot?.participants) || !Array.isArray(snapshot?.teams)) return;
+  try { localStorage.setItem(SNAPSHOT_CACHE_KEY, JSON.stringify({scope, savedAt: Date.now(), snapshot})); } catch (_) {}
+}
+
 function emitAppLifecycle(type, detail = {}) {
   const payload = { ...detail, build: BUILD };
   if (type === 'auth-ready' && payload.access === true) {
@@ -113,6 +142,10 @@ function setActiveNav(page) {
 }
 
 function showDenied(message) {
+  clearSnapshotCache();
+  snapshotState = null;
+  sessionToken = '';
+  snapshotRequestGeneration += 1;
   emitAppLifecycle('access-denied', { message: String(message || '') });
   document.body.innerHTML = `<main class="gate-screen"><div class="gate-icon">🕊️</div><h1>Доступ закрыт</h1><p>${esc(message || 'Извините, вы не состоите в спецназе.')}</p><small>Доступ к приложению есть только у участников ЧАТА ПОБЕДИТЕЛЕЙ со статусом «В чате».</small></main>`;
 }
@@ -208,14 +241,23 @@ async function loadSnapshot(force = false) {
     if (!response.ok || !data?.ok) {
       const error = new Error(data?.message || `HTTP ${response.status}`);
       error.code = data?.error || `HTTP_${response.status}`;
+      if ([401, 403].includes(response.status) && generation === snapshotRequestGeneration && sessionToken === sessionAtStart) {
+        showDenied(data?.message || 'Необходимо заново подтвердить доступ через Telegram.');
+      }
       throw error;
     }
-    return data.snapshot || null;
+    if (!Array.isArray(data.snapshot?.participants) || !Array.isArray(data.snapshot?.teams)) {
+      throw new Error('SNAPSHOT_INVALID');
+    }
+    return data.snapshot;
   })();
 
   const pending = request.then(snapshot => {
     if (generation !== snapshotRequestGeneration || sessionToken !== sessionAtStart) return snapshotState;
-    snapshotState = snapshot;
+    const changed = JSON.stringify(snapshotState) !== JSON.stringify(snapshot);
+    if (changed) snapshotState = snapshot;
+    persistSnapshotCache(snapshot);
+    if (changed && !['home', 'profile'].includes(activePage)) renderPage(activePage);
     const status = document.getElementById('dataStatus');
     if (status && snapshotState) {
       const stats = snapshotState.stats || {};
@@ -237,6 +279,8 @@ async function loadSnapshot(force = false) {
 }
 
 async function authenticate() {
+  // Register feature/auth wrappers before a fast server response can reveal navigation.
+  if (document.readyState === 'loading') await new Promise(resolve => document.addEventListener('DOMContentLoaded', resolve, {once:true}));
   setButtonsEnabled(false);
   document.getElementById('versionBadge').textContent = `v${BUILD}`;
   emitAppLifecycle('auth-start');
@@ -256,11 +300,17 @@ async function authenticate() {
     if (!data?.ok) { showFatal(data?.message || 'Не удалось подтвердить Telegram-пользователя.', `${data?.error || 'UNKNOWN'} · build=${BUILD}`); return; }
     if (!data.access) { showDenied(data.message || 'Извините, вы не состоите в спецназе.'); return; }
     authPhase = 'render';
+    const restored = restoreSnapshotCache(data);
     renderAuth(data);
-    loadSnapshot().then(() => { if (activePage !== 'home') renderPage(activePage); }).catch(error => {
+    if (restored) {
+      const status = document.getElementById('dataStatus');
+      if (status) status.textContent = 'Справочник готов. Проверяем обновления…';
+      emitAppLifecycle('snapshot-ready', { cached: true, stats: snapshotState.stats || {} });
+    }
+    loadSnapshot().catch(error => {
       console.error('Snapshot load error:', error);
       const status = document.getElementById('dataStatus');
-      if (status) status.textContent = `Справочник временно недоступен: ${error?.code || error?.message || 'UNKNOWN'}`;
+      if (status) status.textContent = snapshotState ? 'Показаны сохранённые данные. Обновление временно недоступно.' : `Справочник временно недоступен: ${error?.code || error?.message || 'UNKNOWN'}`;
     });
   } catch (error) {
     if (error?.code === 'NOT_IN_CHAT') { showDenied(error.message); return; }
@@ -532,7 +582,6 @@ if (/^0\.6\./.test(BUILD)) {
     },
     reloadSnapshot: async () => {
       const snapshot = await loadSnapshot(true);
-      if (activePage !== 'home') renderPage(activePage);
       return snapshot;
     }
   };
