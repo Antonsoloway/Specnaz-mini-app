@@ -38,6 +38,7 @@ test('current release retains all prior modules and Telegram launch parameters',
 test('project icon uses the unchanged owner raster and crops outside the white mark',()=>{
  const bytes=fs.readFileSync(path.join(root,'assets/projects/mayak2-source.png'));
  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),'5fd2770cc8e7ba4690e81eabafc0833ded5839dea4b7fde5001ef8aaebada9ea');
+ assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'assets/projects/mayak2-icon.png'))).digest('hex'),'5892d8c1ca7563b73801859e8a440ff2e2f0a9d12e65716defea9f2b7ff292c2');
  const f=fixture();f.context.window.RoyalMayak.openMayak2Project();
- assert.match(f.panel.innerHTML,/viewBox="966 268 288 242"/);assert.match(f.panel.innerHTML,/assets\/projects\/mayak2-source\.png/);
+ assert.match(f.panel.innerHTML,/<img[^>]+assets\/projects\/mayak2-icon\.png/);assert.doesNotMatch(f.panel.innerHTML,/<svg|<image/);
 });

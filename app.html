@@ -13,7 +13,7 @@
     const params = new URLSearchParams(window.location.search || '');
     const target = 'app-v0619.html';
     params.set('chartPlayers', '20261124-overlay');
-    params.set('releaseBuild', '20261210-mayak2-1');
+    params.set('releaseBuild', '20261210-mayak2-png1');
     const search = params.toString() ? `?${params.toString()}` : '';
     const next = target + search + (window.location.hash || '');
     window.location.replace(next);

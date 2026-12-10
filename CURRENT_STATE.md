@@ -1,3 +1,9 @@
+## 10.12.2026 — MAYAK 2 icon visibility hotfix
+
+Owner's Telegram screenshot showed the navy icon square without the gold emblem. The prior check asserted only SVG element attachment and did not verify decoded/painted raster content. Replace the SVG image reference with a normal img using a lossless 288x242 PNG crop of the same source (966,268,1254,510), with no resampling or generated artwork. Pixel equality against the original crop is verified. Bump active module/style and launch cache keys to 20261210-mayak2-png1.
+
+Browser coverage now requires img.decode(), naturalWidth=288, and more than 8% visible gold pixels in the element screenshot, plus navigation/layout at 320/390/768. Deployment and live readback are pending until the hotfix pipeline completes. No backend/data/award changes.
+
 ## 10.12.2026 — Project «МАЯК 2», release v0.6.19 candidate
 
 Adds a separate Projects card and empty detail page for «МАЯК 2», 23 ноября — 7 декабря 2026. Materials and participant achievements are intentionally not populated yet. The original «МАЯК» page/media remain intact.

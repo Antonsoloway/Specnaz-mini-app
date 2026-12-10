@@ -152,10 +152,10 @@
     return panel;
   }
 
-  // Show the exact pixels supplied by the owner; crop only the viewport.
-  // The gold emblem occupies this rectangle, clear of the white annotation.
+  // Lossless 288x242 crop of the owner's source. Use a normal image element
+  // so Telegram WebViews do not need to resolve an SVG image reference.
   function mayak2Icon() {
-    return '<svg class="mayak2-project-icon" viewBox="966 268 288 242" aria-hidden="true" focusable="false"><image href="assets/projects/mayak2-source.png" x="0" y="0" width="1536" height="864" /></svg>';
+    return '<img class="mayak2-project-icon" src="assets/projects/mayak2-icon.png?v=20261210-png1" width="288" height="242" alt="" decoding="async">';
   }
 
   function renderMayak2Project() {
