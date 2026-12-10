@@ -1,0 +1,38 @@
+/* Participant lists: one badge height, left-aligned awards and right-aligned identity. */
+.participant-name-achievements-row{display:grid;grid-template-columns:minmax(0,112px) minmax(0,1fr);align-items:start;gap:10px}
+.participant-name-achievements-row>.person-title,
+.participant-name-achievements-row>strong{grid-column:2;grid-row:1;text-align:right;white-space:normal;overflow-wrap:anywhere;overflow:visible}
+.participant-name-achievements-row>.participant-achievements-row,
+.directory-person-head .participant-name-achievements-row>.participant-achievements-row{
+  grid-column:1;grid-row:1;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:flex-start!important;
+  width:112px;max-width:100%!important;margin:0!important;gap:6px!important
+}
+.participant-achievements-row .participant-admin-rank-stack,
+.participant-achievements-row .participant-achievements-future-slot{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:6px!important;margin:0!important;max-width:100%
+}
+.participant-achievements-row .rank-list-slot,
+.participant-achievements-row .hero-rank,
+.participant-achievements-row .participant-admin-rank-stack>*{align-self:flex-start!important;margin:0!important;max-width:100%}
+.participant-achievements-row :is(.rank-badge--compact,.participant-admin-badge-v0533,.participant-admin-badge-v0534,.mayak-achievement-v0536,.mayak2-achievement){
+  box-sizing:border-box;height:36px!important;min-height:36px!important;max-height:36px!important;align-self:flex-start!important;transform:none;max-width:100%
+}
+.participant-achievements-row .rank-badge--compact{padding:0 3px 0 29px!important}
+.participant-achievements-row .rank-badge--compact .rank-label{font-size:9px;min-height:24px;padding:4px;max-width:none}
+.participant-achievements-row .rank-crest--mini{left:0;width:35px;height:36px}
+.participant-achievements-row .rank-crest--mini .rank-shield{width:26px;height:32px}
+.participant-achievements-row .rank-crest--mini .rank-wing{width:15px;height:18px}
+.participant-achievements-row .mayak2-achievement>img{width:112px;height:36px;object-fit:contain}
+:is(.person-main,.team-member-main,.directory-person-main,.hero-main){text-align:right}
+:is(.person-main,.team-member-main,.directory-person-main,.hero-main) :is(.username-link,.hero-user){max-width:100%;overflow-wrap:anywhere;text-align:right}
+:is(.membership-list,.directory-memberships){justify-content:flex-end}
+:is(.membership-list,.directory-memberships)>.membership-pill{text-align:right;max-width:100%}
+.directory-person-head{justify-content:flex-end}
+@media(max-width:360px){.participant-name-achievements-row{gap:7px;grid-template-columns:minmax(0,105px) minmax(0,1fr)}}
+
+/* Let the information flow beside the stack instead of below its tallest row. */
+:is(.person-main,.team-member-main,.hero-main){display:grid;grid-template-columns:minmax(0,112px) minmax(0,1fr);column-gap:10px;align-items:start}
+:is(.person-main,.team-member-main,.hero-main)>.participant-name-achievements-row{display:contents}
+:is(.person-main,.team-member-main,.hero-main)>.participant-name-achievements-row>.participant-achievements-row{grid-row:1 / span 8}
+:is(.person-main,.team-member-main,.hero-main)>:not(.participant-name-achievements-row){grid-column:2;min-width:0}
+@media(max-width:360px){:is(.person-main,.team-member-main,.hero-main){grid-template-columns:minmax(0,105px) minmax(0,1fr);column-gap:7px}}
