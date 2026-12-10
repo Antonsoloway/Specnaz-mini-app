@@ -1,3 +1,9 @@
+## 10.12.2026 — v0.6.22 PUBLISHED: participant award alignment
+
+Owner confirmed Worker 1.44 restored all reported team refresh/media functionality. Frontend release PR #122 plus hero-wrapper correction 497bebfbbfdeb641506841de1c4ee7fb469016b7 is published: Pages run 48605568140 release-gate, application-regressions and publish all SUCCESS. Active app-v0622.html / changelog-v0622.js / participant-alignment-v0622.css (align2). Permanent redirects retain complete Telegram query/hash. Awards use 36px boxes aligned left; avatar shares the left column, names/contact/team information align right. Long identity text flows independently beside awards; hero place/score layout is retained. Cached startup and Worker 1.44 unchanged.
+
+375 contracts PASS; final Chromium fixture checks at 320/390/768 PASS, including long identity, MAYAK/MAYAK2 and rank award stack; additional heroes/directory screenshots checked. No overflow and equal award box heights/left edges confirmed. Full automated browser regression suite PASS. Direct Windows browser navigation to production timed out; this is not claimed as real signed production-account testing. Production static HTTP comparison verifies all five changed public files against reviewed source. Complete CURRENT_STATE/WORK_HISTORY texts restored from local checkpoint after previous documentation upload truncation.
+
 ## 10.12.2026 — Participant alignment 0.6.22
 
 Owner confirmed all game refresh/media functionality works after Worker 1.44. Authenticated production acceptance is now confirmed by owner. Requested equal achievement heights with left-aligned awards and right-aligned identity/team information. Frontend-only 0.6.22 candidate adds scoped participant-list layout, preserves badge art and all independent profile/team/contact actions, cached startup and Worker 1.44. Browser verification and publication pending.
