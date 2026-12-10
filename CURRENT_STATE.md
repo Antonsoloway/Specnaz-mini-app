@@ -6,7 +6,7 @@ User requested a MAYAK 2 achievement below the other achievements, and one share
 
 Frontend v0.6.20 is prepared locally: independent mayak2 registry flag, vertical badge reconciliation that preserves MAYAK 1/admin/rank and removes stale badges, project participants button/count, shared list route, original-profile card rendering, correct back restoration. Registry remains the private achievements.json source; no roster personal data is embedded in public frontend.
 
-BLOCKER: all three latest uploaded references were unavailable. The exact circled achievement plate must be uploaded again before its asset can be extracted and pixel-checked. Frontend currently references pending assets/projects/mayak2-achievement.png; do not publish without it. The list/table route logic can be tested independently. Existing project emblem assets remain unchanged.
+The exact capsule was recovered from the previously saved source image. Its RGB pixels are unchanged; only the connected navy exterior is transparent. The separate project emblem remains unchanged.
 
 Private candidate/evidence scripts are in O:/chat gpt/Codex/temp/mayak2-awards-20261210 and the dated roster/reconciliation/eligibility files. Re-read membership and fresh private registry before final activation; never grant by name or include unknown/left records. After image receipt: prepare exact plate, run real visual stack/image tests at 320/390/768, complete CI, publish frontend, then merge only the verified recipient award delta into the latest private registry and verify authenticated runtime projection.
 
