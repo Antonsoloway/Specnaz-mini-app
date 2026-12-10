@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 33237)
-Total output lines: 1343
-
 MAYAK 2: original capsule recovered from saved source; source RGB preserved; exterior transparent. Final validation and activation pending.
 
 ## 10.12.2026 — MAYAK 2 participant achievements prepared, NOT published
@@ -421,7 +418,338 @@ Sheet-записи, а общий ScriptLock мог удерживаться в�
 - installer выбирает один существующий deployment и внедряет его точный
   /exec до push;
 - private snapshot публикует endpointPinned=true и доказанный source;
-- Worker разрешает edit/delete только пр…8237 tokens truncated…еряют query/hash на двух Telegram redirect этапах и сохранение истории. Публиковать после нового CI. Commander перестал отвечать после backend rollout; commit/push через него не подтверждён. Доставка frontend продолжается GitHub connector с optimistic branch lease; не повторять неизвестный shell push вслепую.
+- Worker разрешает edit/delete только при полном pinned contract;
+- fallback service URL остаётся диагностическим и read-only.
+
+**Проверка:** non-mutating route check вернул ожидаемый write-contract;
+данные участников и команд во время repair не менялись.
+
+## 2026-08-21 14:21 — guarded delete write.5 опубликован
+
+Добавлены два узких destructive flow:
+- participant delete только при live AF=Вышел;
+- team delete только при live L=Неактивен, E=0 и нулевых membership refs.
+
+Обе операции требуют confirm, optimistic revision, повторную server-side
+проверку под lock и admin journal. Participant delete сохраняет formula
+arrays T и W:AA; team delete сохраняет formula columns E:L.
+Реальные удаления при rollout не выполнялись.
+
+## 2026-08-20 — v0.6 admin preview расширен
+
+Последовательно добавлены:
+- deterministic hybrid search по private participants/teams;
+- единый persistent media cache для normal/admin mode;
+- normal-style participant и team detail;
+- participant memberships отдельными ordinary-style pills;
+- рейтинги participants U/AB/AC/AD и teams E/F/H/I/J/K;
+- admin entry внутри self-profile;
+- navigation guards, не позволяющие legacy public handlers перехватывать
+  переходы из admin context.
+
+Остаётся обязательный Telegram WebView smoke на Android и iPhone/iPad,
+особенно для roster navigation, rankings, Back state и media cache.
+
+## 2026-08-19 — стабильная v0.5.59 укреплена
+
+- включено каскадное переименование team identity по пяти membership slots;
+- восстановлена публичная синхронизация после validation-safe repair;
+- team photos переведены на cache-first с background refresh;
+- откатан нестабильный iOS fast-path; сохранён source-preservation guard;
+- /auth получил отдельное 12-second окно и один transient retry;
+- Связаться для участников без username переведено на Worker/bot flow;
+- contact actions восстанавливаются после Back/rerender.
+
+## 2026-08-18 — постоянный медиакэш и стабильная навигация
+
+- IndexedDB cache-first для avatars/team photos;
+- avatar network concurrency ограничена;
+- своя avatar восстанавливается без мигания placeholder;
+- forward navigation открывает новый экран сверху;
+- Back восстанавливает прежнюю scroll position;
+- активные команды получают source-of-truth status, gold decoration и
+  отдельный каталог с фильтрами.
+
+## 2026-08-17 — hybrid search и server search keys
+
+**Корневая причина старой проблемы:** Worker sanitizer выбрасывал
+searchKeys и searchIndexVersion.
+
+**Исправление:**
+- Worker сохраняет server search keys после sanitization;
+- frontend использует локальный поиск ИЛИ searchKeys;
+- поиск остаётся deterministic, без edit-distance и тяжёлого prewarm;
+- изменение server algorithm требует повышения searchIndexVersion.
+
+## Правила ведения публичного журнала
+
+- Новые записи добавлять сверху.
+- Фиксировать причину, изменение, проверку и rollout boundary.
+- Различать repo updated, build passed, Apps Script pushed и production verified.
+- Не скрывать неудачные подходы, если их повторение опасно.
+- Не публиковать реальные имена, Telegram ID/handles, request IDs, data hashes,
+  номера персональных строк, exact private endpoint или before/after payload.
+- Использовать обезличенные сценарии и агрегаты; согласованные public credits
+  остаются в отдельном блоке проекта.
+
+---
+
+### 23.08.2026 17:50+03 — v0.6.1 music menu final recovery [V061_MUSIC_MENU_FINAL2_20260823]
+
+**Контекст:** аватары уже подтверждены как исправленные. Music root fix опубликован, но rollout bot menu требовал отдельной проверки. Предыдущий recovery дошёл до live mirror sync, затем shell интерпретировал backticks внутри unquoted heredoc и открыл интерактивный Python вместо записи handoff.
+
+**Выполнено:**
+- повторно проверен live Apps Script и единственный существующий deployment `Таблица ЧП 1.3`;
+- `MINIAPP_setupBotAppMenu` вызван через временный tokenized web-app route;
+- проверяется фактический `getChatMenuButton.web_app.url` на marker `20260823-v061-music-live3`;
+- temporary route удалён вторым push/deployment update;
+- `apps-script-live/` синхронизирован после удаления route;
+- `CURRENT_STATE.md` и `WORK_HISTORY.md` обновлены безопасно через Python, без shell interpolation.
+
+**Результат проверки Telegram menu:** `CONFIRMED`. Final acceptance музыки — device smoke после полного закрытия Mini App и нового открытия через кнопку бота.
+
+---
+
+### 23.08.2026 18:00+03 — переход из своей карточки в команду [V061_SELF_PROFILE_TEAM_LINK_20260823]
+
+**Запрос:** с главной страницы Mini App из собственной карточки профиля открыть свою команду нажатием на membership-плашку.
+
+**Выполнено:**
+- расширен только v0.6.1-модуль `profile-team-link-v061.js`; legacy renderer v0.5.59 не изменён;
+- `.self-membership` после рендера получает `data-team` с encoded `[team, game]`, keyboard semantics и touch-friendly behavior;
+- существующий ordinary team router и `team-identity-fix.js` сохраняют точную identity `name + game`;
+- MutationObserver повторно декорирует профиль после auth/snapshot rerender;
+- `app-v0600.html`, `app-v0601.html`, `app.html` и v0.6.1 changelog переведены на marker `20260823-v061-self-team-link1`;
+- Telegram bot menu marker применён через временный tokenized web-app invoker и temporary route удалён; verification = `CONFIRMED`;
+- live Apps Script mirror синхронизирован после rollout.
+
+**Проверка:** repo/runtime delivery подготовлены; финальный device smoke — на главной нажать плашку своей команды и убедиться, что открылась карточка именно нужной игры.
+
+---
+
+### 23.08.2026 18:40+03 — Sheets lockdown + webhook credential staging [SECURITY_SHEETS_WEBHOOK_STAGE_20260823]
+
+**Выполнено:** обе production-таблицы закрыты от anonymous link access; live Apps Script сохранён на существующем deployment; webhook credential вынесен из публичного кода в Script Properties; включено dual-secret окно ротации без остановки действующих webhook-событий; live mirror после push синхронизирован обратно в GitHub.
+
+**Важно:** новый secret нигде не коммитится и не пишется в handoff. Старый public credential остаётся временно валиден только как `previous` до ручного переключения ChatKeeper, после чего должен быть удалён финализатором.
+
+---
+
+### 23.08.2026 — webhook secret rotation finalized [SECURITY_WEBHOOK_ROTATION_FINAL_20260823]
+
+После переключения ChatKeeper на новый secret удалён temporary previous credential из Script Properties. Live Apps Script повторно синхронизирован в GitHub, hardcoded credential в current source отсутствует, существующий deployment сохранён.
+
+---
+
+### 23.08.2026 — повторные ссылки истории спецназа v2 [V061_HISTORY_LINK_RELIABILITY2_20260823]
+
+**Диагноз:** первая frontend-попытка не прошла device smoke. Старый Specnaz router остаётся document-level click handler, а v1 одновременно использовал pointer/click и delayed повтор `openTelegramLink`, что могло конфликтовать с Telegram chat overlay. Кроме того, frontend-изменение требует нового bot-menu URL, иначе Android WebView может оставить прежний HTML/script cache.
+
+**Исправление:** новый отдельный v0.6.1-модуль получает физический touch на window capture раньше legacy-router, выполняет один native Telegram transition на один tap, не делает timer retry и переармируется после возврата. `app.html`, `app-v0601.html`, runtime script marker и Telegram menu переведены на `20260823-v061-history-link2`.
+
+**Rollout:** existing Apps Script deployment `Таблица ЧП 1.3` сохранён; temporary menu invoker удалён; live Apps Script mirror синхронизирован; Telegram menu verification = `CONFIRMED`.
+
+**Acceptance:** pending повторный Android Telegram smoke по нескольким history links подряд.
+
+
+---
+
+### 23.08.2026 — единая карточка участника во всём v0.6.1 [V061_PARTICIPANT_IDENTITY_20260823]
+
+**Запрос:** на всех страницах приложения, включая админ-режим, показывать CRM-имя, имя Telegram и Telegram @username/ссылку при наличии.
+
+**Выполнено:**
+- создан v0.6.1-only identity decorator `0.6.1-participant-identity.4` без изменения legacy v0.5.59 renderers;
+- identity достраивается из public snapshot и, для admin-only записей, из cached protected admin snapshot;
+- существующие @username стали единым независимым Telegram action; при наличии реального @username fallback `Связаться` не дублируется;
+- admin list/detail/team member/ranking дополнены теми же identity fields; raw ID остаётся только в admin detail;
+- CSS не даёт rank/achievement strip перекрывать имя на узких Android экранах;
+- `app.html` → `app-v0601.html` → `app-v0600.html` переведены на `20260823-v061-identity2`; Telegram menu verification = `CONFIRMED`;
+- changelog v0.6.1 дополнен.
+
+
+---
+
+### 23.08.2026 — расширение карточек героев и истории спецназа [V061_SPECNAZ_LAYOUT_20260823]
+
+**Запрос:** после добавления полной participant identity убрать наложение имени/звания/Telegram-данных; если контент не помещается, увеличивать карточку. То же применить к истории спецназа и сделать карточки шире.
+
+**Выполнено:**
+- создан v0.6.1-only `specnaz-layout-v061.css`;
+- hero/history lists выходят ближе к краям panel без изменения глобального shell;
+- hero card на телефонах переведён в grid: место + avatar остаются слева, identity получает полноценную ширину, achievement/rank идёт под именем, score — отдельной строкой;
+- history head на телефонах переведён в grid с отдельной строкой rank и переносимыми identity fields;
+- длинные имена, username, Telegram display name, team/message и scoreline не должны обрезаться/накладываться;
+- `app.html` / `app-v0601.html` / runtime CSS cache переведены на `20260823-v061-specnaz-layout1`;
+- Telegram menu cache обновлён, live Apps Script mirror синхронизирован.
+
+
+---
+
+### 23.08.2026 — выравнивание ачивок героев спецназа [V061_SPECNAZ_ACHIEVEMENT_ALIGN_CONFIRMED_20260823]
+
+- Исправлен CSS v0.6.1: общий stack admin/rank/MAYAK прижат вправо, future-slot наследует ту же ширину/выравнивание.
+- Release marker `20260823-v061-specnaz-layout2` опубликован в app entrypoint/runtime.
+- Исправлен сам deployment verifier: старый shell pipeline сочетал pipe с heredoc, поэтому Python получал не JSON ответа, а собственный stdin и всегда завершался ошибкой.
+- Корректная повторная проверка подтвердила bot menu `20260823-v061-specnaz-layout2`; temporary invoker удалён и live mirror синхронизирован.
+
+
+---
+
+### 24.08.2026 — устранение периодического twitch и overflow переливания звания [V061_VISUAL_STABILITY_20260824]
+
+**Симптом:** на видео интерфейс кратко дёргается по всему Mini App; два эпизода разделены примерно 20.6 сек. Световое переливание rank badge визуально выходит далеко за границы плашки.
+
+**Выполнено:**
+- не меняя rollback v0.5.59, добавлен v0.6.1 boot-guard, который не даёт legacy rank module зарегистрировать 1.6-секундный global geometry poll и его scroll/resize geometry listeners;
+- вместо него установлен `IntersectionObserver`, который активирует анимацию только у реально видимых rank badges и не заставляет длинные списки периодически пересчитывать layout;
+- shimmer переписан с `translateX()` широкого pseudo-element на background-position внутри фиксированной rounded clip-mask; декоративные элементы звания снаружи плашки сохранены;
+- `app.html` / `app-v0601.html` / общий runtime / changelog переведены на `20260824-v061-visual-stability1`;
+- Telegram menu cache-bust применён через существующий `Таблица ЧП 1.3`, temporary route удалён, live Apps Script mirror синхронизирован.
+
+
+---
+
+### 24.08.2026 — immediate team-photo replacement [V061_TEAM_PHOTO_REFRESH_20260824]
+
+- Backend/photo storage was not the failure: the replacement write reached the journal and fresh private/public snapshots.
+- Fixed the client stale-photo path caused by 30-minute stable-key memory/IndexedDB reuse after replacing content for the same team+game.
+- Added `team-photo-refresh-v061.js`; photo content version now participates in v0.6.1 cache identity and successful admin photo writes force immediate reload.
+- Release marker `20260824-v061-team-photo-refresh1` published; Telegram menu confirmed; existing `Таблица ЧП 1.3` deployment preserved and live mirror synced.
+- Periodic Android screen twitch remains unresolved and is intentionally deferred.
+
+
+---
+
+### 24.08.2026 — second screen-twitch diagnosis/fix [V061_SCREEN_TWITCH_WATCHDOG_FIX_20260824]
+
+- Device feedback rejected the first rank-polling hypothesis: twitch remained unchanged.
+- Traced a separate always-on `admin-write` live snapshot watchdog: first 5s, then every 20s, with public `/snapshot` reload even when data did not change.
+- Added `v061-background-refresh-guard.js`, loaded before admin-write, which identifies the exact watchdog callback by source (`refreshPublicSnapshotOnce` + `refreshVisibleAdminSnapshot` + `scheduleLiveSnapshotRefresh`) and suppresses only those timers.
+- Write correctness preserved: `refreshPublicSnapshotAfterMutation()` uses independent Promise timers and remains active after committed participant/team changes.
+- Cache/menu marker `20260824-v061-screen-twitch1` published and verified; stable Apps Script deployment retained; live mirror resynced.
+
+
+---
+
+### 24.08.2026 — admin edit form cleanup + top edit actions [V061_ADMIN_EDIT_UX_20260824]
+
+- User requested removal of system-generated participant fields from edit mode.
+- Added `admin-edit-ux-v061.js`: update-participant modal removes chatState/username/date/specnaz/screens/activity fields, preserves editable CRM name + membership slots, and keeps Telegram name/ID read-only for visual verification.
+- Same module moves participant/team edit actions to the top of detail cards, including above the large team photo.
+- Create participant form remains untouched.
+- Screen twitch fix from the preceding release was confirmed working on device by the user.
+- Marker `20260824-v061-admin-edit-ux1` published/verified; existing Apps Script deployment retained; live mirror resynced.
+
+
+---
+
+### 24.08.2026 — admin navigation + team photo regression [V061_ADMIN_CONTEXT_INTEGRITY_20260824]
+
+- User reported two regressions after admin edit UX: participant team link could open ordinary team detail, and admin team photos could stay on fallback.
+- Added a v0.6.1 admin-context integrity layer that owns pointer/click routing before legacy public handlers and routes participant/team transitions exclusively through `RoyalAdminParticipantDetailV0600` / `RoyalAdminTeamDetailV0600` while an admin surface is active.
+- Added protected team-photo recovery on admin team detail after DOM/button relocation; normal cache bridge is tried first, then a single authenticated direct refetch if necessary.
+- Published cache/menu marker `20260824-v061-admin-integrity1`; existing Apps Script deployment retained; live mirror resynced. Device acceptance pending.
+
+
+---
+
+### 24.08.2026 — admin team colors / direct create / keyboard [V061_ADMIN_UI_CONTROLS_20260824]
+
+- Device request: color admin team cards by game (RK red / RM blue), remove global edit-mode button in favor of direct create actions, and make admin search keyboard dismissal match ordinary mode.
+- Added `admin-ui-controls-v061.js` and published marker `20260824-v061-admin-ui-controls1`. Telegram menu update and existing Apps Script deployment update completed; live mirror sync completed.
+- Initial release script then failed during `node --check changelog-v0601.js`: its generated third changelog item missed the comma before the permanent final history item. No production rollback was needed.
+- Added safe handoff finalizer; changelog is syntax-checked before commit and CURRENT_STATE / WORK_HISTORY / RELEASE_RULES are completed without touching production deployment.
+
+
+---
+
+### 24.08.2026 — admin team images + ghost edit tap [V061_ADMIN_TEAM_STABILITY_20260824]
+
+- Investigated intermittent admin team image fallback and accidental immediate edit modal.
+- Root interaction: multiple media layers may replace/revoke transient blob URLs while the admin DOM is being re-rendered; Android can also emit a compatibility click after the pointer navigation has already replaced the team-list DOM with team detail.
+- Added a durable session image fallback keyed by team+game and an 850 ms edit-button navigation shield.
+- Published marker `20260824-v061-admin-team-stability1` and refreshed Telegram menu through the existing Apps Script deployment only.
+
+
+---
+
+### 24.08.2026 — admin media/write/active-team reliability [V061_ADMIN_RELIABILITY_20260824]
+
+- Investigated three device issues together because they share async/render/network timing in admin mode.
+- Root media issue: multiple v0.6.1 compatibility layers could request every admin team image at once while `/admin-team-photo` itself performs protected admin authorization and private media reads. Some images therefore lost the first race and only retried after another UI interaction. Added bounded/coalesced viewport-priority queue and protected visible-image rearm.
+- Root write symptom: current write client had only one true transport retry; the video showed that retry message followed by `Failed to fetch`. Added additional same-requestId transport/edge retries without changing server mutation semantics.
+- Root mole symptom: legacy active-team decorator wrapped ordinary synchronous team rendering, but admin team detail renders asynchronously. Added explicit post-render refresh for admin detail.
+- Published marker `20260824-v061-admin-reliability1` through the existing Telegram/Apps Script deployment only.
+
+
+---
+
+### 24.08.2026 — original Calloused Strings MP3 [V061_CALLOUSED_STRINGS_ORIGINAL_MP3_20260824]
+
+- Replaced only private `track-06.mp3`; no playlist routing or user music preference behavior changed.
+- Source MP3 was normalized to the existing set and exported without embedded tags/artwork.
+
+### 26.09.2026 — fixed lost chat membership status for raw Telegram service-events
+
+Live evidence:
+- Marina join update `377511441` contained `new_chat_member/new_chat_members` for Telegram ID `7734222503`.
+- The old route logged the update as `WRONG_SECRET` / `stat`, so `case 'join'` in the CRM core never executed and AF remained blank.
+- Control event for Roman Lazutkin had arrived through the canonical ChatKeeper contract as `event=join` and produced `PLAYER_JOINED`, confirming the CRM join logic itself was healthy.
+
+Code change:
+- `36_GOLUB_OWNER_WEBHOOK_INGRESS.js` v2.9.1 now prepares a narrow authenticated membership bridge for Telegram group join/leave service-events.
+- `05_RELIABLE_WEBHOOK_QUEUE.js` consumes only the bridge result and passes the normalized payload into the pre-existing reliable queue.
+- No direct writes to participant state were added in code.
+- Existing ChatKeeper payloads were regression-tested byte-for-byte unchanged; ordinary supergroup messages are not reclassified; wrong relay secrets are consumed before CRM.
+- Live admin sheet row for Marina was repaired to `В чате` after confirming the original join event.
+
+
+## 11.10.2026 — Агент «Сосиска»: модуль ЧП, development stage1
+
+Реализация в отдельной ветке `sosiska-miniapp-stage1-20261011`; production/main не изменены. Админский экран, серверная проверка доступа, гибридный поиск, карточки и состав, история/дельты, ручные снимки и управление интервалом, GPT-анализ последних двух снимков реализованы. 22 новых теста и 22 существующих admin/transport теста PASS; bundle ~290 KB. Живое подключение не выполнено: текущий Cloudflare OAuth видит только аккаунт облачного агента, а Worker ЧП отсутствует среди доступных Workers. Для rollout нужны доступ к существующему `royal-crm-miniapp-api`, приватный RM_AGENT_API_KEY и SOSISKA_GROQ_KEY. Мониторинг автоматически не включался; уровень/прогресс и боты не менялись. Передача: `docs/sosiska/RESUME_20261011.md`. Ограничения: картинки эмблем ещё не сопоставлены, выбор произвольного периода анализа не реализован; полный исторический набор тестов содержит устаревшие fixtures, не объявлен зелёным.
+
+
+## 12.10.2026 МСК — Сосиска: вся история всех отслеживаемых команд
+
+Уточнение владельца заменило анализ последних двух снимков на полную историю всех отслеживаемых команд и динамику изменений. Реализованы persistent SQLite DO jobs + alarms, чтение всех страниц до baseline, проверка полного охвата, многоэтапный GPT-анализ, итог каждой команды/сравнение всех команд и точная числовая динамика по всем снимкам. 54 Node tests и 5 workerd/SQLite/cold-start checks PASS, bundle ~307.5 KB. Исправлен несовместимый Workers redirect:error на manual. Код в PR #40, production не менялся. Commander/Cloud Shell проверен: OAuth обновлён, HTTP 200; единственный доступный Cloudflare account содержит только bot gateway и cloud Royal Match agent, существующего Worker ЧП нет. Rollout всё ещё требует доступа к его аккаунту и серверных credentials. Актуальная передача: docs/sosiska/RESUME_20261012.md.
+
+
+
+## 12.10.2026 — изоляция Сосиски от действующего ЧП
+
+Требование владельца: Сосиска — отдельный админский модуль, сохранять действующие функции приложения. Добавлен tests/verify-sosiska-isolation-workerd.mjs и шаги в Sosiska module CI: собираются entry-v1410 (текущий API) и entry-v1420 (обёртка модуля), в настоящем workerd сравниваются статусы/все заголовки/байт-в-байт тела30запросов GET/POST/OPTIONS по10существующим маршрутам. Дополнительно успешные GET/snapshot и GET/admin-data с подписанной тестовой сессией и фиктивными CRM/Telegram/GitHub responses сравниваются без различий. Всего32checksPASS,8fixtureCalls,liveNetworkCalls0. Проверка не покрывает все успешные write/media-сценарии и не заменяет Telegram acceptance. Production код этой сессией не изменялся.
+
+Повторно54NodetestsPASS и5workerd checks SQLite alarms/cold-start/full historyPASS; исходный код неизменён. Существующий live ЧП healthHTTP200/version1.41.0 подтверждён ранее, frontend пока без Сосиски. OAuth доступ к management API остаётся недоступным. Cloud Browser предложил защищённый вход; выбран Google, но вход отклонён с видимым «Неправильный пароль». Секреты не прочитаны/не записаны, новые credentials не создавались. Требуется ручное завершение входа в Cloudflare Dashboard; не запускать новые device codes вслепую.
+
+Все изменения только tests/CI/checkpoints в рабочей ветке, main/frontend/Workers/secrets/Apps Script/watches/history не менялись. RemoteCI проверить на кодовом коммите этой записи.
+
+
+
+### Изоляция — remote CI подтверждён
+
+Source cd58e56b100034129eaa70bca615317aeca9e1bf: обе Sosiska module workflows38206103451(push) и38206107288(PR) завершеныsuccess. В CI включены54Nodetests,5SQLite/cold-startchecks и новая32-case проверка сохранения существующих маршрутов. Продолжаем после ручного входа Google/Cloudflare; ни deployment, ни secret update не выполнены.
+
+
+## Передача другому чату — 12.10.2026
+
+Актуальная полная передача: docs/sosiska/HANDOFF_20261012.md. Работать через актуальное Cloud Shell соединение Commander; не повторять неудачные BrowserSSO/device-login попытки. Интеграция не развёрнута, production не изменён.
+
+
+## 12.10.2026 — доступ восстановлен, исходная интеграция
+
+OAuth согласован на два пространства того же логина, включая Tropical Spoon. Settings/deployments royal-crm-miniapp-api доступны. Productionдоrollout versioned267420-350c-4c10-9d5a-7c9d21e368b4; vars/secrets/settings/deploymentbackup приватно сохранены вCloudShell. В конфигурацию добавлен явный account_id существующегоWorker иkeep_vars=true. Причина pendingmigration upload установлена по Wrangler source: versions upload не применяет DurableObjectmigration; нуженdeploy. Builds logs API отдельно не разрешён текущими OAuth scopes.
+
+Приложение не переносится. План прежний: отдельный/admin-agent внутри существующегоMiniAppWorker, adminэкран в существующемЧП. Для интеграции подготовлен дополнительный server-onlykey в изолированном игровомагенте с сохранением прежнего ключа. SourceSpecnaz-ai b42c719abb953e58541c58eb1b948e713ea84beb, isolatedCI38209491964success. Рабочая веткаsosiska-isolated-runtime-20261012 содержит только эту credentialправку,3tests иCItrigger. Сессию/уровень/историю/боты она не меняет. Пока запись не подтверждаетdeploy. Groqkey дляанализа ещё не установлен; не объявлятьИИготовым без его проверки.
+
+
+## 12.10.2026 — backend rollout подтверждён; frontend готовится
+
+Доступ восстановлен выбором Tropical Spoon при device OAuth. Existing MiniApp source a4a6cadf89933c9d3b94d878246e378eabca5f16 имеет оба CI success (38209716035/38209719296). В существующем royal-crm-miniapp-api выполнен deploy и первая SQLite migration sosiska-analysis-v1. Version после deploy 6390a57f-81d0-44b5-870f-793301a36aa2; последующий secret update мог создать новую version, смотреть deployments. Резервные settings/deployments до изменения сохранены приватно в Cloud Shell; rollback version ed267420-350c-4c10-9d5a-7c9d21e368b4. Добавлен серверный RM_AGENT_API_KEY; старые BOT_TOKEN/GITHUB_TOKEN/SESSION_SECRET и vars сохранены.
+
+Live проверки: прежний /health HTTP200/version1.41.0; /admin-agent неверная session401, чужой Origin403, OPTIONS204. Это не живой admin acceptance. Изолированный агент source b42c719abb953e58541c58eb1b948e713ea84beb/CI38209491964success,122Node testsPASS: поддержка дополнительного RM_MINIAPP_API_KEY с сохранением прежнего ключа. Version после deploy cd3f7263-a5c1-4db5-a39e-16e60b8be25d, затем secret update. Новый ключ и ключ фасада переданы приватно, не опубликованы. Live health sessionConfigured=true, automatic-verified-service; Mamonovo2candidates, list0watches. Уровень, identity, league, бот Worker и Apps Script не менялись; captures не создавались.
+
+Frontend: отдельный модуль в существующем app-v0600, marker20261012-v061-sosiska1, история изменений дополнена; version0.6.1 сохранена по существующей схеме добавлений. Новые tests проверяют query/hash на двух Telegram redirect этапах и сохранение истории. Публиковать после нового CI. Commander перестал отвечать после backend rollout; commit/push через него не подтверждён. Доставка frontend продолжается GitHub connector с optimistic branch lease; не повторять неизвестный shell push вслепую.
 
 SOSISKA_GROQ_KEY отсутствует. Анализ не объявлять подключённым; требуется ключ провайдера, затем private provider probe и реальная история выбранных владельцем команд. Картинки эмблем и Telegram device smoke остаются ограничениями. Этот раздел заменяет старые формулировки о недоступном Worker и отсутствии backend deployment.
 
@@ -1012,4 +1340,10 @@ User explicitly requested identifying and optimizing Worker calls. Controlled fu
 PR #121 merged as ab66ebd1c4df09457b4ce0472bc15ad022bf9b32. All three main workflows (contracts 48582264902, Sosiska 48582265024, Pages 48582265086) completed SUCCESS. Wrangler deployment completed 2026-12-10 18:36:50 MSK, version 4aa4edbe-ca94-40aa-b40c-57586f3298b7, confirmed at 100% by Cloudflare deployment ecfeac7c-69ae-49fc-8c91-443abec829af. Browser readback through production relay /health returns version 1.44.0 and protectedReads=request-scoped-auth+direct-team-binding-v1. Frontend cached startup remains 0.6.21.
 
 375 application contracts and complete CI PASS. Additional controlled benchmark with 257 fictional participants and 433 fictional history rows: MAYAK image / own-role signatures reduced from 692 each to 1 each; this is measured operation count, not a production latency claim. Initial postdeployment analytics since 15:36:51 UTC contains only 3 successful invocations, 0 errors; this small sample does not establish authenticated team/media recovery. Real signed Telegram-account acceptance remains unverified. No access weakening, data mutation, plan/limit/timeout change.
+
+
+
+## 10.12.2026 — Participant alignment 0.6.22
+
+Owner confirmed all game refresh/media functionality works after Worker 1.44. Authenticated production acceptance is now confirmed by owner. Requested equal achievement heights with left-aligned awards and right-aligned identity/team information. Frontend-only 0.6.22 candidate adds scoped participant-list layout, preserves badge art and all independent profile/team/contact actions, cached startup and Worker 1.44. Browser verification and publication pending.
 
