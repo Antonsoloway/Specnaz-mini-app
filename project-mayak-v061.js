@@ -158,9 +158,45 @@
     reconcileProjectBadges(strip, first, second);
   }
 
+  function decorateSelfProfiles() {
+    let id = '';
+    try { id = cleanId(authState?.user?.telegramId); } catch (_) {}
+    const matches = participants().filter(item => cleanId(item?.telegramId) === id);
+    const first = matches.length === 1 && hasMayak(matches[0]);
+    const second = matches.length === 1 && hasMayak2(matches[0]);
+    document.querySelectorAll('.self-profile-card').forEach(card => {
+      let strip = card.querySelector('.self-project-achievements-v0624');
+      if (!first && !second) { strip?.remove(); return; }
+      const stats = card.querySelector('.self-profile-stats');
+      if (!stats) return;
+      if (!strip) {
+        strip = document.createElement('div');
+        strip.className = 'participant-achievements-row self-project-achievements-v0624';
+        strip.setAttribute('aria-label', 'Достижения в проектах');
+        stats.insertAdjacentElement('afterend', strip);
+      }
+      reconcileProjectBadges(strip, first, second);
+      const mayak = strip.querySelector('.mayak-achievement-v0536');
+      if (mayak) {
+        delete mayak.dataset.openMayakParticipants;
+        mayak.dataset.openMayakProject = '1';
+        mayak.title = 'Проект «МАЯК»';
+        mayak.setAttribute('aria-label', 'Достижение МАЯК. Открыть проект');
+      }
+      const mayak2 = strip.querySelector('.mayak2-achievement');
+      if (mayak2) {
+        delete mayak2.dataset.openMayak2Participants;
+        mayak2.dataset.openMayak2Project = '1';
+        mayak2.title = 'Проект «МАЯК 2»';
+        mayak2.setAttribute('aria-label', 'Достижение МАЯК 2. Открыть проект');
+      }
+    });
+  }
+
   function decorateAchievements() {
     document.querySelectorAll('.person-card,.team-member,.directory-person-card:not(.directory-person-card--external),.hero-card').forEach(decorateCard);
     decorateDetail();
+    decorateSelfProfiles();
   }
 
   function scheduleDecorate() {

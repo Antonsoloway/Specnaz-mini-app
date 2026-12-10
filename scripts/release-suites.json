@@ -1,5 +1,6 @@
 {
   "app": [
+    "admin-achievements-build-compat.test.js",
     "admin-data-client-v0600.test.js",
     "admin-delete-buttons-v0600.test.js",
     "admin-entry-relocation-v0600.test.js",

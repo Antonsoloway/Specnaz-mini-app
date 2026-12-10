@@ -88,7 +88,12 @@
   }
 
   function ownMembershipRef(card) {
-    if (!card) return null;
+    if (!card || card.classList?.contains('special')) return null;
+    if (clean(card.dataset?.selfTeam)) return { team:clean(card.dataset?.selfTeam), game:canonicalGame(card.dataset?.selfGame) };
+    try {
+      const stored = JSON.parse(decodeURIComponent(card.dataset?.team || ''));
+      if (Array.isArray(stored) && clean(stored[0])) return { team:clean(stored[0]), game:canonicalGame(stored[1]) };
+    } catch (_) {}
     const team = [...card.childNodes]
       .filter(node => node.nodeType === Node.TEXT_NODE)
       .map(node => clean(node.textContent))

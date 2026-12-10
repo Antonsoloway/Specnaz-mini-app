@@ -1,0 +1,7 @@
+/* Own home/profile awards use the same capsules and delegated project links. */
+.self-profile-card>.self-project-achievements-v0624{
+  display:flex!important;flex-flow:row wrap!important;align-items:center!important;justify-content:flex-start!important;
+  width:100%;max-width:100%!important;margin:10px 0 16px!important;gap:10px!important;padding-top:5px
+}
+.self-project-achievements-v0624>button:focus-visible{outline:2px solid #54a9eb;outline-offset:4px}
+.self-membership[data-team]:focus-visible{outline:2px solid #54a9eb;outline-offset:3px}

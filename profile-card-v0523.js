@@ -18,7 +18,7 @@
     const role = String(m?.role || 'Без роли').trim();
     const game = String(m?.game || '').trim();
     if (!team) return `<span class="self-membership special">🚨 ${esc(role)}</span>`;
-    return `<span class="self-membership">${esc(team)}<small>${esc(role)}${game ? ` · ${esc(game)}` : ''}</small></span>`;
+    return `<span class="self-membership" data-self-team="${esc(team)}" data-self-game="${esc(game)}">${esc(team)}<small>${esc(role)}${game ? ` · ${esc(game)}` : ''}</small></span>`;
   }
 
   function rankCompact(rank, score) {
