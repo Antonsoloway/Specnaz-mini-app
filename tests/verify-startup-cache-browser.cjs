@@ -53,8 +53,8 @@ for(const kind of ['heroes','history']) {
 }
 await page.evaluate(()=>renderPage('home'));
 await page.locator('[data-page="projects"]').first().click();
-await page.waitForSelector('[data-open-mayak2-project]');await screenshot('projects');await checkLayout();
-await page.locator('[data-open-mayak2-project]').click();
+await page.waitForSelector('#panel [data-open-mayak2-project]');await screenshot('projects');await checkLayout();
+await page.locator('#panel [data-open-mayak2-project]').click();
 await page.locator('.mayak2-project-icon').evaluate(img=>img.decode());
 assert.equal(await page.locator('.mayak2-project-icon').evaluate(img=>img.naturalWidth),288);
 await screenshot('mayak2');await checkLayout();
@@ -63,7 +63,7 @@ await page.waitForSelector('.mayak2-participants-page');await screenshot('mayak2
 await page.locator('[data-royal-back]').first().click();
 assert.equal(await page.locator('.mayak2-project-page').count(),1);
 await page.locator('[data-royal-back]').first().click();
-await page.locator('[data-open-mayak-project]').click();
+await page.locator('#panel [data-open-mayak-project]').click();
 await page.waitForSelector('.mayak-project-page-v0536');
 await page.waitForFunction(()=>[...document.querySelectorAll('img[data-mayak-media]')].every(img=>img.complete&&img.naturalWidth>0));
 await screenshot('mayak1');await checkLayout();

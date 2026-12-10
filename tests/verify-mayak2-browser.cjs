@@ -23,7 +23,7 @@ const root=path.resolve(__dirname,'..');
    for(const name of ['identity-card-ids-v0518.js','rank-system-v0524.js','participant-card-ux-v0531.js','project-mayak-v061.js'])await page.addScriptTag({path:path.join(root,name)});
    await page.evaluate(()=>{authState={access:true,role:{title:'Участник'},memberships:[]};snapshotState={participants:[],teams:[]};renderPage('projects');});
    assert.equal(await page.locator('.mayak-project-card-v0536').count(),2);
-   await page.locator('[data-open-mayak2-project]').click();
+   await page.locator('#panel [data-open-mayak2-project]').click();
    assert.equal(await page.locator('h2').innerText(),'Проект «МАЯК 2»');
    assert.equal(await page.locator('.mayak2-project-page header p').innerText(),'23 ноября — 7 декабря 2026');
    assert.equal(await page.locator('[data-mayak-media]').count(),0);
@@ -46,7 +46,7 @@ const root=path.resolve(__dirname,'..');
    assert.equal(await page.locator('.mayak2-project-page').count(),1,'back returns to the exact project page');
    await page.locator('[data-royal-back]').click();
    assert.equal(await page.locator('.mayak-project-card-v0536').count(),2,'back returns to both projects');
-   assert.equal(await page.locator('[data-open-mayak-project]').count(),1,'original project remains');
+   assert.equal(await page.locator('#panel [data-open-mayak-project]').count(),1,'original project remains');
    await page.evaluate(()=>{
     snapshotState.participants=[
      {telegramId:'10001',name:'Both',achievements:['mayak','mayak2']},
