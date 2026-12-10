@@ -13,7 +13,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
   const catalog=[{code:'mayak',title:'МАЯК'},{code:'mayak2',title:'МАЯК 2'}];
   const admin=()=>({ok:true,permissions:{canEdit:true,canDelete:true,canViewAll:true},dataHash:'fixture-'+awards.join(','),adminData:{participants:[participant()],teams,journal:{rows:[]},achievementCatalog:catalog,write:{version:'0.6.0-write.5',enabled:true,transport:'worker-signed-hmac',deleteEnabled:true,operations:['updateParticipant','createParticipant','updateTeam','createTeam','deleteParticipant','deleteTeam']}}});
   page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture-only',initDataUnsafe:{user:{id:123456,first_name:'Fixture'}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(){},offClick(){}},CloudStorage:{getItem(k,cb){cb(null,null)},setItem(k,v,cb){cb(null,true)}}}}});
+  await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture-only',initDataUnsafe:{user:{id:123456,first_name:'Fixture',allows_write_to_pm:true}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(){},offClick(){}},CloudStorage:{getItem(k,cb){cb(null,null)},setItem(k,v,cb){cb(null,true)}}}}});
   await page.route('**/*',async route=>{
    const u=new URL(route.request().url());
    if(u.hostname==='fixture.test'){
