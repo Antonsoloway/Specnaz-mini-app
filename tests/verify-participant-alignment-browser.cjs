@@ -12,7 +12,7 @@ const snapshotGate=()=>new Promise(resolve=>{releaseSnapshot=resolve});
 page.on('pageerror',e=>errors.push(e.message));
 await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture-only',initDataUnsafe:{user:{id:123456,first_name:'Fixture',allows_write_to_pm:true}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(){},offClick(){}},CloudStorage:{getItem(k,cb){cb(null,null)},setItem(k,v,cb){cb(null,true)}}}}});
 const image=fs.readFileSync(path.join(root,'assets/projects/mayak2-icon-transparent.png'));
-const members=[{telegramId:'123456',name:'Александр Оченьдлиннаяфамилия',username:'@Gorkovchanin88',telegramName:'Санчо Панса',chatState:'В чате',specnazTrips:12,specnazRank:'Новичок',achievements:['mayak','mayak2'],memberships:[{team:'ARMENIA',game:'Royal Match',role:'Лидер'}]},{telegramId:'123457',name:'Other',chatState:'В чате',specnazTrips:5,achievements:['mayak2'],memberships:[]}];
+const members=[{telegramId:'123456',name:'Александр Оченьдлиннаяфамилия',username:'@Gorkovchanin88',telegramName:'Санчо Панса',chatState:'В чате',specnazTrips:12,specnazRank:'Новичок',achievements:['mayak','mayak2'],memberships:[{team:'🇷🇺HAC HE DOGOHYAT',game:'Royal Match',role:'Лидер'}]},{telegramId:'123457',name:'Other',chatState:'В чате',specnazTrips:5,achievements:['mayak2'],memberships:[]}];
 await page.route('**/*',async route=>{
 const u=new URL(route.request().url());
 if(u.hostname==='fixture.test'){
@@ -27,7 +27,7 @@ if(u.hostname.includes('workers.dev')||u.hostname==='royal-crm-api-relay.pages.d
  if(u.pathname==='/snapshot'){
   if(holdSnapshot)await snapshotGate();
   if(offline)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false,error:'OFFLINE'})});
-  data={ok:true,snapshot:{participants:members.map((p,i)=>({...p,name:changed&&i===0?'Updated':p.name})),teams:[{name:'ARMENIA',game:'Royal Match',status:'Активна'}],specnazHistory:{sections:[]},stats:{participants:2,inChat:2,teams:0}}};
+  data={ok:true,snapshot:{participants:members.map((p,i)=>({...p,name:changed&&i===0?'Updated':p.name})),teams:[{name:'🇷🇺HAC HE DOGOHYAT',game:'Royal Match',status:'Активна'}],specnazHistory:{sections:[]},stats:{participants:2,inChat:2,teams:0}}};
  }
  if(u.pathname==='/participant-role')data={ok:true,isChatAdmin:true};
  return route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
@@ -35,18 +35,23 @@ if(u.hostname.includes('workers.dev')||u.hostname==='royal-crm-api-relay.pages.d
 if(route.request().resourceType()==='image')return route.fulfill({contentType:'image/png',body:image});
 return route.fulfill({contentType:'application/javascript',body:''});
 });
-await page.goto('https://fixture.test/app-v0622.html');
+await page.goto('https://fixture.test/app-v0623.html');
 await page.waitForFunction(()=>document.getElementById('royalStartup').hidden,{},{timeout:15000});
 
 await page.evaluate(()=>renderPage('players'));
 await page.waitForSelector('.person-card .mayak2-achievement');
 await page.waitForTimeout(400);
 const metrics=await page.locator('.person-card').first().evaluate(card=>{
- const boxes=[...card.querySelectorAll('.participant-achievements-row .rank-badge--compact,.participant-achievements-row .mayak-achievement-v0536,.participant-achievements-row .mayak2-achievement,.participant-achievements-row .participant-admin-badge-v0533')].map(n=>({x:n.getBoundingClientRect().x,h:n.getBoundingClientRect().height}));
+ const boxes=[...card.querySelectorAll('.participant-achievements-row .rank-badge--compact,.participant-achievements-row .mayak-achievement-v0536,.participant-achievements-row .mayak2-achievement,.participant-achievements-row .participant-admin-badge-v0533')].map(n=>({x:n.getBoundingClientRect().x,w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height}));
  return {boxes,overflow:document.documentElement.scrollWidth>innerWidth,textAlign:getComputedStyle(card.querySelector('.person-main')).textAlign};
 });
-assert.ok(metrics.boxes.length>=2);assert.ok(metrics.boxes.every(b=>Math.abs(b.h-36)<1),JSON.stringify(metrics));
+assert.ok(metrics.boxes.length>=2);assert.ok(metrics.boxes.every(b=>Math.abs(b.w-112)<1),JSON.stringify(metrics));assert.ok(metrics.boxes.every(b=>Math.abs(b.h-36)<1),JSON.stringify(metrics));
 assert.ok(metrics.boxes.every(b=>Math.abs(b.x-metrics.boxes[0].x)<1),JSON.stringify(metrics));
+await page.locator('.person-card .membership-pill.team-link>span').first().evaluate(n=>n.insertAdjacentHTML('afterbegin','<img class="rm-team-emblem" src="assets/rm-emblems/136.webp" alt="" data-rm-loaded="1">'));
+await page.waitForFunction(()=>[...document.querySelectorAll('.membership-pill img')].every(i=>i.complete&&i.naturalWidth>0));
+await page.waitForTimeout(100);
+const title=await page.locator('.person-card .membership-pill.team-link>span').first().evaluate(n=>({nowrap:getComputedStyle(n).whiteSpace,fits:n.scrollWidth<=n.clientWidth+1,text:n.textContent}));
+assert.equal(title.nowrap,'nowrap');assert.equal(title.fits,true,JSON.stringify(title));assert.ok(title.text.includes('HAC HE DOGOHYAT'));
 assert.equal(metrics.overflow,false);assert.equal(metrics.textAlign,'right');
 if(screenshotDir)await page.screenshot({path:path.join(screenshotDir,`alignment-${width}.png`),fullPage:true});
 assert.deepEqual(errors,[]);console.log('PASS participant layout',width,JSON.stringify(metrics));
