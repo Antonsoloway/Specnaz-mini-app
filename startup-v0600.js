@@ -137,6 +137,8 @@
   }
 
   function reveal() {
+    // Do not expose navigation while ordered deferred feature scripts are still registering.
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', reveal, {once:true}); return; }
     if (revealed || revealing || terminal) return;
     const generation = flowGeneration;
     revealing = true;

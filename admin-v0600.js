@@ -13,7 +13,7 @@
   };
 
   function isUiAdmin() {
-    return !!(
+    return authState?.role?.isChatAdmin !== false && !!(
       authState?.role?.isChatAdmin ||
       authState?.role?.code === 'admin' ||
       authState?.permissions?.canManageAll

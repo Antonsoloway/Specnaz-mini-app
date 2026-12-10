@@ -183,7 +183,7 @@ test('forced reload supersedes a pending body and stale completion cannot publis
 
   staleBody.resolve({
     ok: true,
-    snapshot: { marker: 'stale', stats: { participants: 1, teams: 1 } }
+    snapshot: { participants: [], teams: [], marker: 'stale', stats: { participants: 1, teams: 1 } }
   });
   await ticks();
   assert.equal(harness.lifecycle.filter(event => event.type === 'snapshot-ready').length, 0);
@@ -191,7 +191,7 @@ test('forced reload supersedes a pending body and stale completion cannot publis
 
   freshBody.resolve({
     ok: true,
-    snapshot: { marker: 'fresh', stats: { participants: 22, teams: 7 } }
+    snapshot: { participants: [], teams: [], marker: 'fresh', stats: { participants: 22, teams: 7 } }
   });
   const result = await forced;
   await ticks();
@@ -216,7 +216,7 @@ test('same-session non-force loads share one pending snapshot request', async ()
 
   body.resolve({
     ok: true,
-    snapshot: { marker: 'shared', stats: { participants: 5, teams: 2 } }
+    snapshot: { participants: [], teams: [], marker: 'shared', stats: { participants: 5, teams: 2 } }
   });
   const [first, second] = await Promise.all([joinedFirst, joinedSecond]);
   await ticks();

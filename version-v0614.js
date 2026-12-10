@@ -12,7 +12,8 @@
   }
 
   function loadV061Changelog() {
-    if (window.__ROYAL_CHANGELOG_VERSION__ === VERSION || document.querySelector('script[data-changelog-v0601="1"]')) return;
+    const declared = `script[src^="changelog-v${String(VERSION).replaceAll('.', '')}.js"]`;
+    if (window.__ROYAL_CHANGELOG_VERSION__ === VERSION || document.querySelector(declared) || document.querySelector('script[data-changelog-v0601="1"]')) return;
     const script = document.createElement('script');
     script.src = `changelog-v0601.js?v=${CACHE}`;
     script.async = false;

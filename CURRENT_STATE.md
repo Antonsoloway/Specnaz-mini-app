@@ -1,3 +1,9 @@
+## 10.12.2026 — Restore v0.6.21; failures PRE-DATE this release
+
+Owner explicitly clarified that live team/media failures already existed before the cached-startup update. The attempted rollback was an incorrect mitigation assumption. Restore the reviewed v0.6.21 application source (release tree from 652fb26), retaining incident history. Do not remove caching or roll back the frontend again on this evidence.
+
+Confirmed backend evidence: Cloudflare aggregate analytics over the preceding hour reported 233 exceededResources invocations, 614 success and 2 clientDisconnected. This does not yet identify the exact failing route or prove CPU versus another resource limit. CRM snapshot is fresh (14:23:31 UTC). Real signed-account team/media requests remain the investigation target; fixture API responses and public static asset checks cannot prove those upstream reads. No speculative backend/security change has been made.
+
 ## 10.12.2026 — v0.6.21 incident: rollback to v0.6.20
 
 Owner reported failed live team refreshes (saved game data dated 16 November) and all original MAYAK protected media failing after the v0.6.21 release. The 363 contract tests and public-asset/fixture browser tests did not validate these real authenticated upstream reads. Do not treat those earlier checks as proof of real account functionality.

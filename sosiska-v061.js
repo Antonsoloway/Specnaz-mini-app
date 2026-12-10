@@ -32,7 +32,7 @@
   const value=v=>v==null?'—':typeof v==='object'?'—':String(v);
   const when=v=>v?new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'—';
   const role=(t,id)=>t.Leader===id?'Лидер':t.CoLeaders?.includes(id)?'Помощник':'Участник';
-  const admin=()=>typeof authState!=='undefined'&&!!(authState?.role?.isChatAdmin||authState?.role?.code==='admin'||authState?.permissions?.canManageAll);
+  const admin=()=>typeof authState!=='undefined'&&authState?.role?.isChatAdmin!==false&&!!(authState?.role?.isChatAdmin||authState?.role?.code==='admin'||authState?.permissions?.canManageAll);
   const session=()=>typeof sessionToken==='undefined'?'':sessionToken;
   function reset(){folderState={revision:0,folders:[]};foldersLoaded=false;folderError='';folderOpen=null;folderDraft=null;profileFallback=null;eventError='';ownerMetrics=false;featureSession='';metric='levels';eventPlayerId=null;eventPlayerScope=null;tournamentGroup=null;tournamentPlayers=null;tournamentTeamId=null;tournamentPeriod=null;openSections.clear();picker?.host.remove();picker=null;selectedHour=null;exportFrom=exportTo='';exportReady=null;profiles.clear();profileId=null;profileLoading=false;profileError='';profileReturnView='roster';chartModels.clear();chartRanges.clear();analysisMode=null;analysisEpoch++;selected.clear();comparison=null;playerId=null;clearTimeout(pollTimer);timelines.clear();epoch++;opened=false;busy=false;candidates=[];details.clear();team=null;records=[];watches=[];watchesLoaded=false;watchDetailsEpoch++;nextBefore=null;notice='';analysis=null;filters={};filterLoading=false;stopFilterLoading=true;searchWarnings=[];period=null;periodLoading=false;stopPeriod=true;}
   function decorate(){
@@ -975,6 +975,7 @@
   if(typeof renderPage==='function'){const original=renderPage;renderPage=function(page){reset();const result=original(page);decorate();return result;};}
   function resetAccess(){const visible=opened;reset();if(visible){const panel=document.getElementById('panel');if(panel)panel.textContent='Сессия изменена. Откройте раздел заново.';}decorate();}
   window.addEventListener('royal:auth-ready',resetAccess);
+  window.addEventListener('royal:admin-access-changed',resetAccess);
   for(const name of ['royal:access-denied','royal:fatal'])window.addEventListener(name,resetAccess);
   window.RoyalAdminDataV0600?.subscribe?.(event=>{if(event.type==='clear'&&['unauthorized','forbidden','session-changed'].includes(event.reason)){const visible=opened;reset();if(visible){const panel=document.getElementById('panel');if(panel)panel.textContent='Админская сессия завершена. Откройте приложение заново.';}}});
   function pickTeam(choose,selectedGame='rm'){game=selectedGame==='rk'||selectedGame==='Royal Kingdom'?'rk':'rm';labels.Crown=game==='rk'?'Кубки':'Короны';labels.MinCrown=game==='rk'?'Кубки входа':'Короны входа';reset();if(!admin()||typeof choose!=='function')return;const focus=document.activeElement;focus?.blur?.();const host=document.createElement('div');host.className='team-live-picker-backdrop';document.body.appendChild(host);picker={host,choose,focus};opened=true;query='';notice='Найдите команду и проверьте лидера перед привязкой.';render();host.querySelector('input')?.focus();}

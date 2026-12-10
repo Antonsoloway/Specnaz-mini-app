@@ -237,7 +237,7 @@
   if (typeof loadSnapshot === 'function') {
     const nativeLoadSnapshot = loadSnapshot;
     loadSnapshot = async function loadSnapshotV0539() {
-      const result = await nativeLoadSnapshot();
+      const result = await nativeLoadSnapshot.apply(this, arguments);
       reconcileTeamStats();
       scheduleJumpUpdate();
       return result;

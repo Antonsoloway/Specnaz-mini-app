@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const suites = require('./release-suites.json');
 const scope = process.argv[2] || 'app';
 if (!['app', 'crm', 'all'].includes(scope)) throw new Error('Expected app, crm or all');
-const inventory = fs.readdirSync(path.join(root, 'tests')).filter(f => /\.test\.(?:js|mjs)$/.test(f)).sort();
+const inventory = fs.readdirSync(path.join(root, 'tests')).filter(f => /\.test\.(?:js|mjs|cjs)$/.test(f)).sort();
 const assigned = Object.values(suites).flat();
 if (new Set(assigned).size !== assigned.length || JSON.stringify([...assigned].sort()) !== JSON.stringify(inventory)) {
   throw new Error('Release suite inventory changed: assign every test exactly once before publishing');
