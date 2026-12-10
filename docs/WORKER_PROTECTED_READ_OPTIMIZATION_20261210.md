@@ -52,3 +52,11 @@ bundle. Both workerd checks use controlled outbound services, not real signed
 production sessions. Full CI and deployed version/readback are required before
 claiming production completion. Follow-up production metrics must be assessed
 with request counts and observation windows, not a zero-error count alone.
+
+
+## 10.12.2026 — Worker 1.44 PUBLISHED and verified
+
+PR #121 merged as ab66ebd1c4df09457b4ce0472bc15ad022bf9b32. All three main workflows (contracts 48582264902, Sosiska 48582265024, Pages 48582265086) completed SUCCESS. Wrangler deployment completed 2026-12-10 18:36:50 MSK, version 4aa4edbe-ca94-40aa-b40c-57586f3298b7, confirmed at 100% by Cloudflare deployment ecfeac7c-69ae-49fc-8c91-443abec829af. Browser readback through production relay /health returns version 1.44.0 and protectedReads=request-scoped-auth+direct-team-binding-v1. Frontend cached startup remains 0.6.21.
+
+375 application contracts and complete CI PASS. Additional controlled benchmark with 257 fictional participants and 433 fictional history rows: MAYAK image / own-role signatures reduced from 692 each to 1 each; this is measured operation count, not a production latency claim. Initial postdeployment analytics since 15:36:51 UTC contains only 3 successful invocations, 0 errors; this small sample does not establish authenticated team/media recovery. Real signed Telegram-account acceptance remains unverified. No access weakening, data mutation, plan/limit/timeout change.
+
