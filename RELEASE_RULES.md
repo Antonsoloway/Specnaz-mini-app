@@ -338,3 +338,8 @@ differ. Add regression coverage for the original build, the current build, a
 future patch in the same line, and at least one incompatible minor/major line.
 Every new app entrypoint must keep its matching changelog, update both permanent
 redirects, and preserve the complete Telegram launch query and hash.
+
+
+### CRM name writes
+
+Arbitrary chat prose must never become a manual participant name through a stat event. Require the existing explicit command, labelled/pipe format or dedicated manual-name field. Cover Cyrillic command boundaries and the real incident sentence. Verify both admin/public workbooks and exported public/private snapshots after data repair.

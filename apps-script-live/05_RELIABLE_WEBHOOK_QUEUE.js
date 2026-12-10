@@ -106,6 +106,13 @@ function doPost(e) {
     e = golubMembership.event;
   }
 
+  // Authenticated native Telegram group updates are processed through the
+  // durable queue, not misclassified as unsigned ChatKeeper 'stat' requests.
+  const specnazTelegram = typeof SNR_prepareTelegram_ === 'function'
+    ? SNR_prepareTelegram_(e) : null;
+  if (specnazTelegram && specnazTelegram.response) return specnazTelegram.response;
+  if (specnazTelegram && specnazTelegram.event) e = specnazTelegram.event;
+
   const miniAppStartWelcome = MINIAPP_handleStartWelcome_(e);
   if (miniAppStartWelcome) return miniAppStartWelcome;
   // Telegram Mini App API: отдельный маршрут, НЕ попадает в очередь ChatKeeper.
@@ -278,6 +285,10 @@ function processReliableWebhookQueue() {
       const values = sheet.getRange(rowNumber, 1, 1, 9).getValues()[0];
       const status = String(values[2] || '').toUpperCase();
       const attempts = Number(values[3] || 0);
+      // Never permanently fail authenticated Specnaz source/mark records:
+      // they may have to wait for the source message or a released Sheets lock.
+      const durableSpecnaz = String(values[4] || '') === 'specnaz_native_message' ||
+        String(values[4] || '') === 'specnaz_native_reaction';
       const tgId = String(values[6] || '').trim() || '__UNKNOWN__';
 
       if (status === 'PROCESSING') {
@@ -293,7 +304,7 @@ function processReliableWebhookQueue() {
         continue;
       }
 
-      if (attempts >= RCWQ_MAX_ATTEMPTS) {
+      if (attempts >= RCWQ_MAX_ATTEMPTS && !durableSpecnaz) {
         RCWQ_updateQueueRow_(
           sheet, rowNumber, 'FAILED', attempts, '',
           'Превышено максимальное число попыток: ' + RCWQ_MAX_ATTEMPTS
@@ -320,29 +331,29 @@ function processReliableWebhookQueue() {
           (resultStatus === 'ERROR' && RCWQ_isTransientError_(result)) ||
           resultStatus === 'SETUP_REQUIRED'
         ) {
-          const finalStatus = nextAttempts >= RCWQ_MAX_ATTEMPTS
-            ? 'FAILED'
-            : 'RETRY';
+          const finalStatus = durableSpecnaz ? 'RETRY' :
+            (nextAttempts >= RCWQ_MAX_ATTEMPTS ? 'FAILED' : 'RETRY');
           RCWQ_updateQueueRow_(
             sheet, rowNumber, finalStatus, nextAttempts,
             resultText, RCWQ_resultErrorText_(result)
           );
           if (finalStatus === 'FAILED') summary.failed++;
           else summary.retry++;
-          blockedTgIds[tgId] = true;
+          if (!durableSpecnaz) blockedTgIds[tgId] = true;
           continue;
         }
 
         if (resultStatus === 'ERROR') {
           /* Детерминированная ошибка не блокирует остальных бесконечно. */
-          const finalStatus = nextAttempts >= 3 ? 'FAILED' : 'RETRY';
+          const finalStatus = durableSpecnaz ? 'RETRY' :
+            (nextAttempts >= 3 ? 'FAILED' : 'RETRY');
           RCWQ_updateQueueRow_(
             sheet, rowNumber, finalStatus, nextAttempts,
             resultText, RCWQ_resultErrorText_(result)
           );
           if (finalStatus === 'FAILED') summary.failed++;
           else summary.retry++;
-          blockedTgIds[tgId] = true;
+          if (!durableSpecnaz) blockedTgIds[tgId] = true;
           continue;
         }
 
@@ -367,18 +378,24 @@ function processReliableWebhookQueue() {
       } catch (error) {
         const errorText = RCWQ_errorText_(error);
         const transient = RCWQ_isTransientError_({ message: errorText });
-        const finalStatus =
-          transient && nextAttempts < RCWQ_MAX_ATTEMPTS
-            ? 'RETRY'
-            : (nextAttempts >= 3 ? 'FAILED' : 'RETRY');
+        const finalStatus = durableSpecnaz ? 'RETRY' :
+          (transient && nextAttempts < RCWQ_MAX_ATTEMPTS
+            ? 'RETRY' : (nextAttempts >= 3 ? 'FAILED' : 'RETRY'));
 
         RCWQ_updateQueueRow_(
           sheet, rowNumber, finalStatus, nextAttempts, '', errorText
         );
         if (finalStatus === 'FAILED') summary.failed++;
         else summary.retry++;
-        blockedTgIds[tgId] = true;
+        if (!durableSpecnaz) blockedTgIds[tgId] = true;
       }
+    }
+
+    // Export committed history even when the periodic exporter missed a busy
+    // source. A failed scheduling attempt must not fail an already saved award.
+    if (typeof SNR_queueHistorySnapshot_ === 'function') {
+      try { summary.history_snapshot = SNR_queueHistorySnapshot_(ss).status; }
+      catch (_) { summary.history_snapshot = 'RETRY'; }
     }
 
     PropertiesService.getScriptProperties().setProperty(
