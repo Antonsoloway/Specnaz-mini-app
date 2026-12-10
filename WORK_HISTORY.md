@@ -1,3 +1,9 @@
+## 10.12.2026 — MAYAK 2 transparent emblem correction
+
+Owner compared the first MAYAK transparent emblem with the second project's blue square. The prior crop retained the original navy matte, and CSS added the same navy background. Remove both: ship a separate RGBA PNG with deterministic gold/blue alpha extraction and no resampling/redraw; opaque gold source pixels are unchanged. Blue field and internal holes are transparent, as are all four corners. Remove CSS navy backgrounds and image corner rounding, and apply the same soft gold drop shadow as the original MAYAK.
+
+Cache key: 20261210-mayak2-alpha1. Browser acceptance now checks decoded/painted gold, transparent image corners and holes, transparent CSS background, both project routes/back and 320/390/768 layouts. No participant awards or backend/data changes. Deployment/readback pending.
+
 ## 10.12.2026 — MAYAK 2 icon visibility hotfix
 
 Owner's Telegram screenshot showed the navy icon square without the gold emblem. The prior check asserted only SVG element attachment and did not verify decoded/painted raster content. Replace the SVG image reference with a normal img using a lossless 288x242 PNG crop of the same source (966,268,1254,510), with no resampling or generated artwork. Pixel equality against the original crop is verified. Bump active module/style and launch cache keys to 20261210-mayak2-png1.

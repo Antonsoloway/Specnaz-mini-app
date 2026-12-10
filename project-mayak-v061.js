@@ -152,10 +152,10 @@
     return panel;
   }
 
-  // Lossless 288x242 crop of the owner's source. Use a normal image element
+  // Exact source contours with the blue matte removed; gold core pixels are unchanged. Use a normal image element
   // so Telegram WebViews do not need to resolve an SVG image reference.
   function mayak2Icon() {
-    return '<img class="mayak2-project-icon" src="assets/projects/mayak2-icon.png?v=20261210-png1" width="288" height="242" alt="" decoding="async">';
+    return '<img class="mayak2-project-icon" src="assets/projects/mayak2-icon-transparent.png?v=20261210-alpha1" width="288" height="242" alt="" decoding="async">';
   }
 
   function renderMayak2Project() {

@@ -11,7 +11,7 @@ const root=path.resolve(__dirname,'..');
    await page.route('https://mayak-fixture.test/**',route=>{
     const name=new URL(route.request().url()).pathname.slice(1);
     requests.push(name);
-    if(name==='assets/projects/mayak2-icon.png')return route.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(root,name))});
+    if(name==='assets/projects/mayak2-icon-transparent.png')return route.fulfill({contentType:'image/png',body:fs.readFileSync(path.join(root,name))});
     return route.abort();
    });
    await page.setContent('<base href="https://mayak-fixture.test/"><main class="app"><section id="panel" class="panel"></section></main><nav class="bottom-nav"></nav>');
@@ -30,6 +30,10 @@ const root=path.resolve(__dirname,'..');
    const icon=page.locator('.mayak2-project-page .mayak2-project-icon');
    await icon.evaluate(img=>img.decode());
    assert.equal(await icon.evaluate(img=>img.naturalWidth),288);
+   assert.equal(await icon.evaluate(img=>getComputedStyle(img).backgroundColor),'rgba(0, 0, 0, 0)');
+   const asset=PNG.sync.read(fs.readFileSync(path.join(root,'assets/projects/mayak2-icon-transparent.png')));
+   for(const [x,y] of [[0,0],[asset.width-1,0],[0,asset.height-1],[asset.width-1,asset.height-1]])assert.equal(asset.data[(y*asset.width+x)*4+3],0,'icon corners must be transparent');
+   assert.ok([...asset.data].filter((v,i)=>i%4===3&&v===0).length>asset.width*asset.height*.4,'blue background must be transparent, including the inner holes');
    const actual=PNG.sync.read(await icon.screenshot());
    let gold=0;
    for(let i=0;i<actual.data.length;i+=4)if(actual.data[i]>150&&actual.data[i+1]>100&&actual.data[i+2]<150)gold++;
@@ -39,7 +43,7 @@ const root=path.resolve(__dirname,'..');
    await page.locator('[data-royal-back]').click();
    assert.equal(await page.locator('.mayak-project-card-v0536').count(),2,'back returns to both projects');
    assert.equal(await page.locator('[data-open-mayak-project]').count(),1,'original project remains');
-   assert.ok(requests.every(x=>x==='assets/projects/mayak2-icon.png'));
+   assert.ok(requests.every(x=>x==='assets/projects/mayak2-icon-transparent.png'));
    assert.deepEqual(errors,[]);await page.close();
   }
   console.log('MAYAK 2: original raster, both projects, empty detail, back navigation and 320/390/768 layouts PASS');

@@ -1,9 +1,9 @@
 /* MAYAK 2: owner-supplied raster, framed without redrawing. */
 .mayak2-project-card{margin-top:14px}
-.mayak2-project-card-icon{flex:0 0 58px;background:#06192b;overflow:hidden}
-.mayak2-project-icon{display:block;width:100%;height:100%;object-fit:contain;overflow:hidden}
+.mayak2-project-card-icon{flex:0 0 58px;background:transparent;overflow:hidden}
+.mayak2-project-icon{display:block;width:100%;height:100%;object-fit:contain;overflow:visible;filter:drop-shadow(0 0 7px rgba(255,204,64,.45))}
 .mayak2-project-hero-v0536{min-width:0}
-.mayak2-project-page .mayak-project-hero-v0536>.mayak2-project-icon{width:76px;height:68px;flex:0 0 76px;border-radius:12px;background:#06192b}
+.mayak2-project-page .mayak-project-hero-v0536>.mayak2-project-icon{width:76px;height:68px;flex:0 0 76px;border-radius:0;background:transparent}
 .mayak2-project-page .mayak-project-hero-v0536>div{min-width:0}
 .mayak2-project-page .mayak-project-hero-v0536 p{line-height:1.45}
 .mayak2-project-card small{line-height:1.4}
