@@ -48,3 +48,5 @@
 /* Heroes retain their existing narrow score/avatar grid and readable full-width name. */
 #panel .hero-main{display:block}
 #panel .hero-main .participant-achievements-row{align-items:flex-start!important;margin-left:0!important;max-width:100%!important}
+#panel .hero-main .participant-achievements-row>*{align-self:flex-start!important;margin-left:0!important}
+#panel .hero-main :is(.participant-achievements-future-slot,.participant-admin-rank-stack){align-items:flex-start!important;margin-left:0!important}
