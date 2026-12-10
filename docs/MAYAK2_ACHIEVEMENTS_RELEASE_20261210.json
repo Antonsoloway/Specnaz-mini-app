@@ -1,0 +1,68 @@
+{
+  "checkedAt": "2026-12-10T12:38:27.558037+00:00",
+  "pr": 119,
+  "mergeCommit": "ada86c2e40736abd4ba9e1839f49b88d86348663",
+  "files": [
+    {
+      "file": "app.html",
+      "status": 200,
+      "sha256": "54a8e52c3afb491b5b7a956f58bf7694cca48c9eb29b7451ee75d0f3518d6757"
+    },
+    {
+      "file": "index.html",
+      "status": 200,
+      "sha256": "6b8aa494c7fe2e2ed156440e40ef63662b001afe52cea91a298339f9785e1305"
+    },
+    {
+      "file": "app-v0620.html",
+      "status": 200,
+      "sha256": "94d715a57d2514d94feec943c40628d3fd88c80ed619d317b78ef9417b104f41"
+    },
+    {
+      "file": "project-mayak-v061.js",
+      "status": 200,
+      "sha256": "66984df295a49f4665dcf1e9484812be4574d425eeae0a845dc45f96db54c59c"
+    },
+    {
+      "file": "mayak2-achievements-v0620.css",
+      "status": 200,
+      "sha256": "da65046d64538eb306cde387ba437400b20eab603aac2d2b0b3577c7fbf4f539"
+    },
+    {
+      "file": "changelog-v0620.js",
+      "status": 200,
+      "sha256": "3e978fa56334d696ed393f024f0cc739b1c65f490e47723a39be77f92166f1df"
+    },
+    {
+      "file": "assets/projects/mayak2-achievement.png",
+      "status": 200,
+      "sha256": "412bba411005b4cded0535c3c78e277cf4bc2b8abe215ab969082ff46381a520"
+    },
+    {
+      "file": "assets/projects/mayak2-icon-transparent.png",
+      "status": 200,
+      "sha256": "46f09fad7638514b924597c6551bfef5043275db2e841f15fddb44ee65a0d0aa"
+    }
+  ],
+  "eligibleConfirmedInChat": 76,
+  "applicationTests": 358,
+  "browserWidths": [
+    320,
+    390,
+    768
+  ],
+  "privateRegistryCommit": "15ca1739c2fef8a18936cc8ef6481eacceae55d3",
+  "privateRegistryBlob": "501149eaeb1a049f41f055cec4ff87873216843f",
+  "awarded": 76,
+  "previousAwardsPreserved": true,
+  "sourceCrop": [
+    103,
+    282,
+    729,
+    498
+  ],
+  "sourceRGBUnchanged": true,
+  "pagesRun": 48547169430,
+  "pagesConclusion": "success",
+  "authenticatedOwnerTelegramAcceptance": "pending"
+}

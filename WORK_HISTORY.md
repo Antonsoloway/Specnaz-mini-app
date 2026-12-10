@@ -1,3 +1,11 @@
+## 10.12.2026 - MAYAK 2 achievements published and activated
+
+Frontend v0.6.20 released through PR119, merge ada86c2e40736abd4ba9e1839f49b88d86348663. All 358 application tests and CI passed; browser checks at 320/390/768 verify painted badge gold, stacking below prior awards, independent MAYAK/MAYAK2, duplicate prevention, award removal and shared roster/back navigation including profile restoration. Eight live files returned HTTP200 and match reviewed source. The original capsule RGB is preserved, crop 103,282,729,498; only connected navy exterior was made transparent. Project emblem remains unchanged.
+
+Live private registry commit 15ca1739c2fef8a18936cc8ef6481eacceae55d3 adds MAYAK2 to exactly 76 roster members whose current admin-sheet status is in chat. Source had 80 unique IDs: 2 left, 1 unknown membership, 1 absent CRM excluded under owner instruction. Fresh status and registry were read before mutation. Readback confirms exact recipient set and all prior codes preserved. No public recipient IDs/names and no source-sheet edits. Existing Worker registry projection requires no backend redeploy. Actual owner Telegram visual acceptance is still pending; local browser checks and production static/registry readback are verified.
+
+Evidence: docs/MAYAK2_ACHIEVEMENTS_RELEASE_20261210.json in docs/mayak2-achievements-live-20261210 branch; PC worktree O:/chat gpt/Codex/worktrees/mayak2-achievements-20261210. Prior preparation notes below are historical and superseded.
+
 MAYAK 2: original capsule recovered from saved source; source RGB preserved; exterior transparent. Final validation and activation pending.
 
 ## 10.12.2026 — MAYAK 2 participant achievements prepared, NOT published
