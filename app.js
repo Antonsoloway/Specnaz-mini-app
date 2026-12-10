@@ -6,6 +6,7 @@ const BUILD = /^\d+\.\d+\.\d+$/.test(String(window.__ROYAL_BUILD__ || '').trim()
 
 let authState = null;
 let snapshotState = null;
+let snapshotContentSignature = '';
 let sessionToken = '';
 let activePage = 'home';
 let avatarObserver = null;
@@ -39,6 +40,7 @@ function restoreSnapshotCache(data) {
       clearSnapshotCache(); return false;
     }
     snapshotState = saved.snapshot;
+    snapshotContentSignature = JSON.stringify(saved.snapshot);
     return true;
   } catch (_) { clearSnapshotCache(); return false; }
 }
@@ -46,6 +48,25 @@ function persistSnapshotCache(snapshot) {
   const scope = snapshotCacheScope(authState);
   if (!scope || !Array.isArray(snapshot?.participants) || !Array.isArray(snapshot?.teams)) return;
   try { localStorage.setItem(SNAPSHOT_CACHE_KEY, JSON.stringify({scope, savedAt: Date.now(), snapshot})); } catch (_) {}
+}
+
+// Update open directories without changing routes, filters, focus or scroll.
+// Detail/project/admin screens keep their local state; their next navigation reads the new snapshot.
+function refreshSnapshotView() {
+  const id = activePage === 'players' ? 'participantSearch' : activePage === 'teams' ? 'teamSearch' : '';
+  const input = id && document.getElementById(id);
+  if (!input) return;
+  const focused = document.activeElement === input;
+  const query = input.value || '';
+  const start = input.selectionStart, end = input.selectionEnd;
+  const x = window.scrollX || 0, y = window.scrollY || 0;
+  if (activePage === 'players') renderParticipantsPage(query);
+  else renderTeamsPage(query);
+  if (focused) {
+    const next = document.getElementById(id);
+    try { next?.focus({preventScroll:true}); next?.setSelectionRange(start, end); } catch (_) {}
+  }
+  try { window.scrollTo(x, y); } catch (_) {}
 }
 
 function emitAppLifecycle(type, detail = {}) {
@@ -144,6 +165,7 @@ function setActiveNav(page) {
 function showDenied(message) {
   clearSnapshotCache();
   snapshotState = null;
+  snapshotContentSignature = '';
   sessionToken = '';
   snapshotRequestGeneration += 1;
   emitAppLifecycle('access-denied', { message: String(message || '') });
@@ -254,10 +276,12 @@ async function loadSnapshot(force = false) {
 
   const pending = request.then(snapshot => {
     if (generation !== snapshotRequestGeneration || sessionToken !== sessionAtStart) return snapshotState;
-    const changed = JSON.stringify(snapshotState) !== JSON.stringify(snapshot);
+    const signature = JSON.stringify(snapshot);
+    const changed = (snapshotContentSignature || JSON.stringify(snapshotState)) !== signature;
+    snapshotContentSignature = signature;
     if (changed) snapshotState = snapshot;
     persistSnapshotCache(snapshot);
-    if (changed && !['home', 'profile'].includes(activePage)) renderPage(activePage);
+    if (changed) refreshSnapshotView();
     const status = document.getElementById('dataStatus');
     if (status && snapshotState) {
       const stats = snapshotState.stats || {};

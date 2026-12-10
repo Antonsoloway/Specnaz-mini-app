@@ -31,13 +31,15 @@ test('cache contains no session credential',()=>{
 });
 test('unchanged refresh retains DOM; changed refresh updates once and preserves data on failure',async()=>{
  const {run}=fixture();
- run(`let renders=0, events=[]; let document={getElementById:()=>null}; function renderPage(){renders++} function emitAppLifecycle(t){events.push(t)}; let responseSnapshot={participants:[],teams:[]}; let fail=false; function fetch(){return fail?Promise.reject(Error('offline')):Promise.resolve({ok:true,json:async()=>({ok:true,snapshot:responseSnapshot})})}`);
+ run(`let renders=0, events=[]; let document={getElementById:()=>null}; function refreshSnapshotView(){renders++} function emitAppLifecycle(t){events.push(t)}; let responseSnapshot={participants:[],teams:[]}; let fail=false; function fetch(){return fail?Promise.reject(Error('offline')):Promise.resolve({ok:true,json:async()=>({ok:true,snapshot:responseSnapshot})})}`);
  // This fixture exposes timers via an immediate settled JSON reader, avoiding a live timer.
  run('function readJsonWithDeadline(response){return response.json()}');
  const begin=source.indexOf('async function loadSnapshot('),end=source.indexOf('async function authenticate()',begin);
  run(source.slice(begin,end));
  run(`authState={access:true,user:{telegramId:'1'}};sessionToken='session';activePage='players';snapshotState={participants:[],teams:[]}`);
  await run('loadSnapshot()');assert.equal(run('renders'),0);
+ run(`snapshotState.clientDecoration='local';`);
+ await run('loadSnapshot()');assert.equal(run('renders'),0,'client decorations do not invalidate raw server signature');
  run(`responseSnapshot={participants:[{name:'New'}],teams:[]}`);
  await run('loadSnapshot()');assert.equal(run('renders'),1);
  run('fail=true');await assert.rejects(run('loadSnapshot()'),/offline/);
