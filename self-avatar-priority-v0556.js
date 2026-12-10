@@ -111,7 +111,7 @@
     const nativeLoadSnapshot = loadSnapshot;
     loadSnapshot = async function loadSnapshotV0556() {
       captureVisible(document);
-      const result = await nativeLoadSnapshot.apply(this, arguments);
+      const result = await nativeLoadSnapshot();
       // The profile card may have been recreated inside nativeLoadSnapshot.
       // Restore the already visible avatar in the same task, before the next paint.
       scan(document);

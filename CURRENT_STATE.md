@@ -1,3 +1,9 @@
+## 10.12.2026 — v0.6.21 incident: rollback to v0.6.20
+
+Owner reported failed live team refreshes (saved game data dated 16 November) and all original MAYAK protected media failing after the v0.6.21 release. The 363 contract tests and public-asset/fixture browser tests did not validate these real authenticated upstream reads. Do not treat those earlier checks as proof of real account functionality.
+
+Mitigation: restore the entire application/test/workflow source tree to ada86c2 (the pre-v0.6.21 v0.6.20 baseline), preserving this incident documentation. MAYAK 2 achievements/project code from that baseline remain. This rolls back cached-startup/deferred-loading changes; it does not claim to repair a confirmed backend root cause. Production deployment and owner acceptance must be checked. CRM source snapshot is fresh: 2026-12-10T14:23:31.169Z. Private original project media exists. Cloudflare script bindings are present; worker observability is enabled. Direct PC network probes time out, live-tail connection resets, and the current OAuth token receives 403 from persisted-observability query API, so no real failing request status/root cause is confirmed. Do not weaken access checks or publish another speculative backend change.
+
 ## 10.12.2026 — v0.6.21 PUBLISHED: cached startup
 
 Owner requested complete browser verification and publication. Release source: PR #120, perf/startup-cache-v0621, based on main ada86c2. Both permanent entrypoints preserve Telegram query/hash and select app-v0621.html. Dedicated changelog-v0621.js is loaded; version-v0614 respects an already declared current changelog instead of dynamically overwriting it with 0.6.1.

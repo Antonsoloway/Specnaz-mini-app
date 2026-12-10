@@ -94,13 +94,10 @@
 
   const originalLoadSnapshot = loadSnapshot;
   loadSnapshot = async function() {
-    const previous = snapshotState;
-    const result = await originalLoadSnapshot.apply(this, arguments);
-    if (snapshotState !== previous) {
-      renderSelfProfileCard();
-      if (activePage === 'profile') renderProfilePageCard();
-      syncHomeLayout(activePage);
-    }
+    const result = await originalLoadSnapshot();
+    renderSelfProfileCard();
+    if (activePage === 'profile') renderProfilePageCard();
+    syncHomeLayout(activePage);
     return result;
   };
 
