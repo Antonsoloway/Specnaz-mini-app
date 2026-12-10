@@ -12,7 +12,7 @@ const snapshotGate=()=>new Promise(resolve=>{releaseSnapshot=resolve});
 page.on('pageerror',e=>errors.push(e.message));
 await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture-only',initDataUnsafe:{user:{id:123456,first_name:'Fixture',allows_write_to_pm:true}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(){},offClick(){}},CloudStorage:{getItem(k,cb){cb(null,null)},setItem(k,v,cb){cb(null,true)}}}}});
 const image=fs.readFileSync(path.join(root,'assets/projects/mayak2-icon-transparent.png'));
-const members=[{telegramId:'123456',name:'Fixture',chatState:'В чате',specnazTrips:12,specnazRank:'Новичок',achievements:['mayak','mayak2'],memberships:[{teamName:'ARMENIA',game:'Royal Match',role:'Лидер'}]},{telegramId:'123457',name:'Other',chatState:'В чате',specnazTrips:5,achievements:['mayak2'],memberships:[]}];
+const members=[{telegramId:'123456',name:'Александр Оченьдлиннаяфамилия',username:'@Gorkovchanin88',telegramName:'Санчо Панса',chatState:'В чате',specnazTrips:12,specnazRank:'Новичок',achievements:['mayak','mayak2'],memberships:[{team:'ARMENIA',game:'Royal Match',role:'Лидер'}]},{telegramId:'123457',name:'Other',chatState:'В чате',specnazTrips:5,achievements:['mayak2'],memberships:[]}];
 await page.route('**/*',async route=>{
 const u=new URL(route.request().url());
 if(u.hostname==='fixture.test'){
@@ -27,7 +27,7 @@ if(u.hostname.includes('workers.dev')||u.hostname==='royal-crm-api-relay.pages.d
  if(u.pathname==='/snapshot'){
   if(holdSnapshot)await snapshotGate();
   if(offline)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({ok:false,error:'OFFLINE'})});
-  data={ok:true,snapshot:{participants:members.map((p,i)=>({...p,name:changed&&i===0?'Updated':p.name})),teams:[],specnazHistory:{sections:[]},stats:{participants:2,inChat:2,teams:0}}};
+  data={ok:true,snapshot:{participants:members.map((p,i)=>({...p,name:changed&&i===0?'Updated':p.name})),teams:[{name:'ARMENIA',game:'Royal Match',status:'Активна'}],specnazHistory:{sections:[]},stats:{participants:2,inChat:2,teams:0}}};
  }
  if(u.pathname==='/participant-role')data={ok:true,isChatAdmin:true};
  return route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
