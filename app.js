@@ -209,22 +209,24 @@ function renderAuth(data) {
 }
 
 async function workerAuth(initData) {
-  const response = await fetch(`${API_URL}/auth`, {
-    method: 'POST', mode: 'cors', cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ initData })
-  });
-  const data = await readJsonWithDeadline(response, AUTH_BODY_TIMEOUT_MS, 'AUTH_BODY_TIMEOUT')
-    .catch(error => {
-      if (error?.code === 'AUTH_BODY_TIMEOUT') throw error;
-      return {};
+  for (let attempt=0; attempt<2; attempt++) {
+    const response = await fetch(`${API_URL}/auth`, {
+      method:'POST', mode:'cors', cache:'no-store', headers:{ 'Content-Type':'application/json' },
+      body:JSON.stringify({ initData })
     });
-  if (!response.ok) {
-    const error = new Error(data?.message || `HTTP ${response.status}`);
-    error.code = data?.error || `HTTP_${response.status}`;
-    throw error;
+    const data = await readJsonWithDeadline(response, AUTH_BODY_TIMEOUT_MS, 'AUTH_BODY_TIMEOUT')
+      .catch(error => { if (error?.code === 'AUTH_BODY_TIMEOUT') throw error; return {}; });
+    if (response.status === 503 && data?.error === 'MEMBERSHIP_UNAVAILABLE' && data.retryable !== false && attempt === 0) {
+      await new Promise(resolve => setTimeout(resolve, 350));
+      continue;
+    }
+    if (!response.ok) {
+      const error = new Error(data?.message || `HTTP ${response.status}`);
+      error.code = data?.error || `HTTP_${response.status}`;
+      throw error;
+    }
+    return data;
   }
-  return data;
 }
 
 function bodyTimeoutError(code) {

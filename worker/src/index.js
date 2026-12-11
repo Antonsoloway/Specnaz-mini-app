@@ -251,36 +251,53 @@ async function getTelegramAdminInfo(telegramId, env) {
 
 async function fetchTelegramAdminInfo(telegramId, env) {
   const chatId = String(env.TELEGRAM_CHAT_ID || '').trim();
-  if (!chatId) return { isAdmin: false, status: '', check: 'CHAT_ID_MISSING' };
+  if (!chatId) return { isAdmin:false, status:'', check:'CHAT_ID_MISSING', retryable:false };
+  let info;
+  for (let attempt=0; attempt<2; attempt++) {
+    info = await probeTelegramMembership(telegramId, chatId, env);
+    if (info.check === 'OK' || !info.retryable) return info;
+    if (attempt === 0) await new Promise(resolve => setTimeout(resolve, info.retryDelayMs || 150));
+  }
+  return info;
+}
 
+async function probeTelegramMembership(telegramId, chatId, env) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TELEGRAM_ROLE_TIMEOUT_MS);
-  try {
+  let timer;
+  const failed = (check, retryable=true, extra={}) => ({ isAdmin:false, status:'', check, retryable, ...extra });
+  const deadline = new Promise(resolve => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(failed('BOT_API_TIMEOUT'));
+    }, TELEGRAM_ROLE_TIMEOUT_MS);
+  });
+  const probe = (async () => {
     const url = new URL(`https://api.telegram.org/bot${env.BOT_TOKEN}/getChatMember`);
     url.searchParams.set('chat_id', chatId);
     url.searchParams.set('user_id', telegramId);
-    const response = await fetch(url.toString(), { signal: controller.signal });
+    const response = await fetch(url.toString(), { signal:controller.signal });
     const body = await response.json().catch(() => ({}));
     if (!response.ok || !body.ok || !body.result) {
-      return { isAdmin: false, status: '', check: 'BOT_API_ERROR' };
+      const retryAfter = Number(body.parameters?.retry_after || 0);
+      const rateLimited = response.status === 429 || body.error_code === 429;
+      const malformed = response.ok && (!Object.prototype.hasOwnProperty.call(body, 'ok') || (body.ok && !body.result));
+      const retryable = malformed || response.status >= 500 || body.error_code >= 500 || (rateLimited && retryAfter <= 1);
+      return failed('BOT_API_ERROR', retryable, rateLimited ? { retryDelayMs:Math.max(150, retryAfter*1000) } : {});
     }
     const status = String(body.result.status || '');
+    if (!['member','administrator','creator','restricted','left','kicked'].includes(status)) return failed('BOT_API_INVALID');
     return {
-      isMember: ['member','administrator','creator'].includes(status) || (status === 'restricted' && body.result.is_member === true),
-      isAdmin: status === 'creator' || status === 'administrator',
-      status,
-      check: 'OK'
+      isMember:['member','administrator','creator'].includes(status) || (status === 'restricted' && body.result.is_member === true),
+      isAdmin:status === 'creator' || status === 'administrator', status, check:'OK'
     };
-  } catch {
-    return { isAdmin: false, status: '', check: controller.signal.aborted ? 'BOT_API_TIMEOUT' : 'BOT_API_EXCEPTION' };
-  } finally {
-    clearTimeout(timer);
-  }
+  })().catch(() => failed(controller.signal.aborted ? 'BOT_API_TIMEOUT' : 'BOT_API_EXCEPTION'));
+  try { return await Promise.race([probe, deadline]); }
+  finally { clearTimeout(timer); }
 }
 
 function membershipDenial(info, cors) {
   if (info.check !== 'OK') {
-    return json({ok:false, error:'MEMBERSHIP_UNAVAILABLE', message:'Не удалось проверить участие в ЧП. Повторите вход.'}, 503, cors);
+    return json({ok:false, error:'MEMBERSHIP_UNAVAILABLE', retryable:info.retryable === true, message:'Не удалось проверить участие в ЧП. Повторите вход.'}, 503, cors);
   }
   if (!info.isMember) {
     return json({ok:false, error:'NOT_IN_CHAT', message:'Приложение доступно только участникам Чата Победителей.'}, 403, cors);
