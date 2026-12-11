@@ -1433,3 +1433,10 @@ Owner supplied 3482.mp4 showing the visible 0.6.28 build. First battle source op
 
 Read official Android LaunchActivity.openTopicRequest: when last ChatActivity already matches target dialog/topic, it calls scrollToMessageId directly; the other branch constructs/presents ChatActivity. This may leave the expanded Mini App over the target message. Hypothesis, not confirmed on owner's device. Asked owner to minimize with the top arrow after a failed tap and report whether the intended message is already visible underneath; answer pending. Need this evidence before selecting another navigation change. Telegram WebApp.close destroys/closes rather than providing a documented minimize operation; do not silently substitute closing/relaunching for a fix. No additional frontend/Worker release made in this investigation.
 
+
+## 11.12.2026 — owner CONFIRMED message opens underneath expanded Mini App
+
+Owner answered: «Переходит на новое если свернуть, но само не сворачивается». Thus destination navigation succeeds; the defect is exposing the target chat by minimizing the native Telegram sheet. The previous question is resolved. Source-link rewriting/SDK invocation tests were targeting the wrong symptom. No new functional release is justified by these tests.
+
+Rechecked current official Mini App API and Web events documentation: expand() expands; close() closes; enableVerticalSwipes allows user gestures. There is no documented programmatic minimize method. Android LaunchActivity.openTopicRequest same-dialog/topic branch scrolls existing ChatActivity without presenting a new fragment, consistent with the observed native sheet remaining over it. Keep diagnosis separate from any claim that all Telegram clients/builds behave identically. Do not implement close/relaunch as an invisible substitute for preserving the minimized app. Current manual workaround: tap the upper minimize arrow after opening a message; no app restart is needed. Native automatic minimization remains unresolved.
+
