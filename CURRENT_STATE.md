@@ -1,3 +1,13 @@
+## 11.12.2026 — RM/RK and battle-base connectivity incident: partial recovery
+
+Owner screenshot 21:44 MSK shows both home agent cards «Нет связи», no levels; reports battle base unavailable. Actual protected API error/body and fresh signed-user request have not yet been captured. Do not equate this home label with both game accounts being proven offline.
+
+Live PC HTTP: Mini App Worker and Pages relay /health 200/version1.46.0; Gateway /health 200; RM and RK upstream /health 401 without their private keys confirms network reachability only. All Mini App RM/RK secret bindings present. Gateway COMPETITION_RESULTS_ENABLED=1 and callback points at Mini App /verify-admin-session. Gateway D1 SELECT name FROM sqlite_master LIMIT 1 succeeded (1 row read,0 writes). KV competition-index-v1 generated 2026-12-11T14:35:41.932Z contains 3427 records (3284 parsed, 143 review), previous build 35039 D1 rows read. No database/index data changed.
+
+Confirmed live RM service binding RM_NETWORK_ENABLED=0; RK_NETWORK_ENABLED=1. Enabled RM network to 1 using settings PATCH with every other binding inherited. Saved exact before/after settings privately on PC at O:/chat gpt/Codex/temp/rm-network-incident-20261211-before.json and -after.json; all 9 binding names preserved. No key rotation, session/account/level/history/interval edits. New RM deployment 2d196350-d6cc-4920-bf4b-9c2f68c01efc at 2026-12-11T18:55:25.516Z, version dcd32487-f47b-4f00-b449-263b93d5c4a8 at 100%. This confirms configuration restoration, NOT a successful live authenticated game read. Previous RM deployment was 2026-11-21, so do not claim the flag changed today or blame today's Mini App frontend release. Worker Mini App remains 1.46/frontend 0.6.29; no new code release.
+
+OAuth refreshed with existing Wrangler whoami; Workers management reads and settings update succeeded. Persisted telemetry query returned 403 due token scope; live tail worked and saw only our /health 200 probes, not the owner's protected requests. Temporary tail sessions 32184/18980 were stopped after inspection. Need reconnect tail when reproducing; user was asked to open battle base/home and provide its exact error. RK functionality and battle-base failure cause remain unresolved. Do not report full recovery from public health or RM flag alone.
+
 ## 11.12.2026 — v0.6.29: Android private-post route with native sheet minimization
 
 User instructed to continue fixing after confirming first navigation auto-minimizes, repeats navigate underneath the expanded sheet. Prior blanket conclusion that no fix can exist because no minimize API was incorrect: minimization is a side effect of the selected native navigation path.

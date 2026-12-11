@@ -379,3 +379,7 @@ Owner confirmed v0.6.27 did not fix repeated opens. For WebApp platform android,
 ## Android private-post sheet workaround supersedes v0.6.28 route (2026-12-11)
 
 For supported Android private-post links only, v0.6.29 selects native openmessage through a fresh popup because that branch calls dismissAllWeb with retained tabs. Do not mistake repeated SDK-call or HTTP204 mocks for native sheet acceptance. Retain raw source href and exact numeric chat/post IDs. Unknown/comment/media parameters stay on the original route; other clients are unchanged. Do not use WebApp.close, reload, timed retries or duplicate navigations. Internal Android link/popup compatibility and topic/aggregate view behavior require real client acceptance; keep prior rejected releases explicitly rejected in state history.
+
+## Runtime connectivity acceptance (2026-12-11)
+
+Preserve live RM_NETWORK_ENABLED and RK_NETWORK_ENABLED settings when releasing isolated game Workers; do not overwrite operational settings from a stale staged default. Changes to a network flag require before/after binding inventory and rollback evidence. Public health200 or an upstream401 proves reachability only; it does not prove authenticated game reads. Home «Нет связи» can mean a failed status request. Record separately configuration restoration, authenticated game acceptance, protected Mini App delivery, and archive/index reads. Never declare both agents/base restored from a single configuration or mock test.
