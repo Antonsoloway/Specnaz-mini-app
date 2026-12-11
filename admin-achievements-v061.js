@@ -4,11 +4,14 @@
   if (!/^0\.6\.(?:[1-9]\d*)$/.test(String(window.__ROYAL_BUILD__ || '').trim())) return;
   if (window.__ROYAL_ADMIN_ACHIEVEMENTS_V061__) return;
 
-  const VERSION = '0.6.1-admin-achievements.3';
+  const VERSION = '0.6.1-admin-achievements.4';
   const FALLBACK_CATALOG = [
     { code:'mayak', title:'МАЯК', description:'Участник проекта «МАЯК»', project:'mayak' },
     { code:'mayak2', title:'МАЯК 2', description:'Участник проекта «МАЯК 2»', project:'mayak2' }
   ];
+  const inFlight = new WeakMap();
+  const pendingMutations = new WeakMap();
+  const signature = codes => JSON.stringify([...new Set(codes)].sort());
   const FORM_SELECTOR = '[data-admin-write-modal="1"] [data-write-participant-form="1"][data-write-mode="update"]';
 
   const clean = value => String(value == null ? '' : value).trim();
@@ -157,6 +160,7 @@
     control.dataset.adminAchievementsControl = '1';
     control.dataset.telegramId = telegramId;
     const codes = currentCodes(telegramId);
+    control.dataset.savedCodes = signature(codes);
     control.innerHTML = `
       <button type="button" class="royal-admin-achievements-toggle-v061" data-admin-achievements-toggle="1" aria-expanded="false">
         <span>🏅 Награды</span><span class="royal-admin-achievements-count-v061" data-admin-achievements-count="1">${countLabel(codes)}</span>
@@ -168,14 +172,35 @@
     else form.prepend(control);
   }
 
-  async function save(control) {
+  function save(control, options={}) {
+    if (!control) return Promise.resolve({ changed:false });
+    const selected = signature(selectedCodes(control));
+    const active = inFlight.get(control);
+    if (active) return active.signature === selected ? active.promise : active.promise.then(() => save(control, options));
+    const task = performSave(control, options).finally(() => { if (inFlight.get(control)?.promise === task) inFlight.delete(control); });
+    inFlight.set(control, { signature:selected, promise:task });
+    return task;
+  }
+
+  async function performSave(control, { skipUnchanged=false }={}) {
     const telegramId = cleanId(control?.dataset?.telegramId);
     const panel = control?.querySelector?.('[data-admin-achievements-panel="1"]');
     const status = panel?.querySelector?.('[data-admin-achievements-status="1"]');
     const button = panel?.querySelector?.('[data-admin-achievements-save="1"]');
-    if (!telegramId || !panel || !button) return;
+    if (!telegramId || !panel || !button) return { changed:false };
     const achievements = selectedCodes(panel);
-    const requestId = makeRequestId();
+    const selected = signature(achievements);
+    if (skipUnchanged && selected === control.dataset.savedCodes) return { changed:false };
+    let pending = pendingMutations.get(control);
+    if (!pending || pending.signature !== selected) {
+      pending = { signature:selected, requestId:makeRequestId() };
+      pendingMutations.set(control, pending);
+    }
+    const requestId = pending.requestId;
+    const previousDisabled = button.disabled;
+    const mainSave = control.closest?.('[data-write-participant-form]')?.querySelector('.is-save');
+    const previousMainDisabled = mainSave?.disabled;
+    if (mainSave) mainSave.disabled = true;
 
     button.disabled = true;
     if (status) {
@@ -200,6 +225,8 @@
       if (!response.ok || !data?.ok) throw new Error(data?.message || `HTTP ${response.status}`);
 
       const saved = Array.isArray(data.achievements) ? data.achievements.map(cleanCode).filter(Boolean) : achievements;
+      control.dataset.savedCodes = signature(saved);
+      pendingMutations.delete(control);
       setLocalCodes(telegramId, saved);
       mergeLocalJournal(data.journalEntry);
       const badge = control.querySelector('[data-admin-achievements-count="1"]');
@@ -218,13 +245,16 @@
             : current.adminData.achievementCatalog;
         }
       } catch (_) {}
+      return { ...data, changed:data.changed !== false };
     } catch (error) {
       if (status) {
         status.className = 'royal-admin-achievement-status-v061 is-error';
         status.textContent = error?.message || 'Не удалось сохранить награды.';
       }
+      throw error;
     } finally {
-      button.disabled = false;
+      button.disabled = previousDisabled;
+      if (mainSave) mainSave.disabled = previousMainDisabled;
     }
   }
 
@@ -266,7 +296,7 @@
       const panel = control?.querySelector?.('[data-admin-achievements-panel="1"]');
       if (!control || !panel) return;
       const opening = panel.hidden;
-      if (opening) renderPanel(control, control.dataset.telegramId);
+      if (opening && !panel.querySelector('[data-achievement-code]')) renderPanel(control, control.dataset.telegramId);
       panel.hidden = !opening;
       toggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
       return;
@@ -277,7 +307,18 @@
       event.preventDefault();
       event.stopPropagation();
       const control = saveButton.closest('[data-admin-achievements-control="1"]');
-      save(control);
+      save(control).catch(() => {});
+    }
+  }, true);
+
+  document.addEventListener('change', event => {
+    const input = event.target?.closest?.('[data-achievement-code]');
+    const control = input?.closest?.('[data-admin-achievements-control="1"]');
+    if (!control) return;
+    const status = control.querySelector('[data-admin-achievements-status="1"]');
+    if (status) {
+      status.className = 'royal-admin-achievement-status-v061';
+      status.textContent = 'Награды изменены. Нажмите «Сохранить» внизу формы или «Сохранить награды».';
     }
   }, true);
 
@@ -295,6 +336,7 @@
   observer.observe(document.body, { childList:true, subtree:true });
 
   decorate(document);
-  window.RoyalAdminAchievementsV061 = { version:VERSION, refresh:() => decorate(document) };
+  window.RoyalAdminAchievementsV061 = { version:VERSION, refresh:() => decorate(document),
+    saveForm:form => save(form?.querySelector?.('[data-admin-achievements-control="1"]'), { skipUnchanged:true }) };
   window.__ROYAL_ADMIN_ACHIEVEMENTS_V061__ = VERSION;
 })();

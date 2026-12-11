@@ -28,10 +28,10 @@ test('projects open MAYAK 2 independently and retain the original project on ret
 });
 test('current release retains all prior modules and Telegram launch parameters',()=>{
  const old=fs.readFileSync(path.join(root,'app-v0618.html'),'utf8');
- const current=fs.readFileSync(path.join(root,'app-v0624.html'),'utf8');
+ const current=fs.readFileSync(path.join(root,'app-v0625.html'),'utf8');
  for(const match of old.matchAll(/(?:src|href)="([^"?]+\.(?:js|css))/g))assert.ok(current.includes(match[1]),match[1]);
  for(const entry of ['app.html','index.html']){
-  const s=fs.readFileSync(path.join(root,entry),'utf8');assert.match(s,/app-v0624\.html/);assert.match(s,/\.hash/);assert.match(s,/\.search/);
+  const s=fs.readFileSync(path.join(root,entry),'utf8');assert.match(s,/app-v0625\.html/);assert.match(s,/\.hash/);assert.match(s,/\.search/);
  }
  assert.match(current,/project-mayak2-v0619\.css/);assert.match(current,/changelog-v0619\.js/);
 });

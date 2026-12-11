@@ -540,7 +540,20 @@
     if (!creating && !payload.expectedRevision) {
       throw new Error('Карточка устарела: нет revision. Нажмите «Обновить» и откройте её снова.');
     }
-    return adminWrite(creating ? 'createParticipant' : 'updateParticipant', payload);
+    const awards = !creating && typeof window.RoyalAdminAchievementsV061?.saveForm === 'function'
+      ? await window.RoyalAdminAchievementsV061.saveForm(form) : null;
+    const membershipFields = list => (Array.isArray(list) ? list : []).map(item => ({
+      slot:Number(item.slot)||0, game:clean(item.game), team:clean(item.team), nickname:clean(item.nickname), role:clean(item.role)
+    })).filter(item => item.game || item.team || item.nickname || item.role).sort((a,b) => a.slot-b.slot);
+    if (awards?.changed && data.changes.name === clean(state.modal?.record?.name) &&
+        JSON.stringify(membershipFields(data.changes.memberships)) === JSON.stringify(membershipFields(state.modal?.record?.memberships))) {
+      return { ok:true, unchanged:true, message:'Награды сохранены и записаны в журнал.' };
+    }
+    try { return await adminWrite(creating ? 'createParticipant' : 'updateParticipant', payload); }
+    catch (error) {
+      if (awards?.changed) error.message = `Награды сохранены. Данные участника не сохранены: ${error.message || 'повторите попытку'}`;
+      throw error;
+    }
   }
 
   async function saveTeam(form) {

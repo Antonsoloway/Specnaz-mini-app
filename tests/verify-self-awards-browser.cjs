@@ -6,12 +6,12 @@ if(out)fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch({headless:true,executablePath:process.env.ROYAL_CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  try{for(const width of [320,390,768]){
   const page=await browser.newPage({viewport:{width,height:950}}),errors=[],writes=[];
-  let awards=['mayak','mayak2'],denied=false;
+  let awards=['mayak','mayak2'],denied=false,recordWrites=0;let personName='Участник',revision='r1';const journal=[];
   const team='🇷🇺HAC HE DOGOHYAT',id='123456';
-  const participant=()=>({telegramId:id,name:'Участник',username:'@fixture',chatState:'В чате',specnazTrips:5,specnazRank:'Узнаваемый',achievements:[...awards],memberships:[{team,game:'Royal Match',role:'Лидер',slot:1}]});
+  const participant=()=>({telegramId:id,name:personName,revision,username:'@fixture',chatState:'В чате',specnazTrips:5,specnazRank:'Узнаваемый',achievements:[...awards],memberships:[{team,game:'Royal Match',role:'Лидер',slot:1}]});
   const teams=[{name:team,game:'Royal Match',games:['Royal Match'],status:'Активна'}];
   const catalog=[{code:'mayak',title:'МАЯК'},{code:'mayak2',title:'МАЯК 2'}];
-  const admin=()=>({ok:true,permissions:{isAdmin:true,canEdit:true,canDelete:true,canViewAll:true},dataHash:'fixture-'+awards.join(','),adminData:{participants:[participant()],teams,journal:{rows:[]},achievementCatalog:catalog,write:{version:'0.6.0-write.5',enabled:true,transport:'worker-signed-hmac',deleteEnabled:true,teamPhoto:{enabled:true,renameCleanup:true},operations:['updateParticipant','createParticipant','updateTeam','createTeam','deleteParticipant','deleteTeam']}}});
+  const admin=()=>({ok:true,permissions:{isAdmin:true,canEdit:true,canDelete:true,canViewAll:true},dataHash:'fixture-'+awards.join(','),adminData:{participants:[participant()],teams,journal:{rows:journal},achievementCatalog:catalog,write:{version:'0.6.0-write.5',enabled:true,transport:'worker-signed-hmac',deleteEnabled:true,teamPhoto:{enabled:true,renameCleanup:true},operations:['updateParticipant','createParticipant','updateTeam','createTeam','deleteParticipant','deleteTeam']}}});
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture-only',initDataUnsafe:{user:{id:123456,first_name:'Fixture',allows_write_to_pm:true}},ready(){},expand(){},onEvent(){},offEvent(){},BackButton:{show(){},hide(){},onClick(){},offClick(){}},CloudStorage:{getItem(k,cb){cb(null,null)},setItem(k,v,cb){cb(null,true)}}}}});
   await page.route('**/*',async route=>{
@@ -31,13 +31,14 @@ if(out)fs.mkdirSync(out,{recursive:true});
     if(u.pathname==='/admin-achievements'){
      const body=route.request().postDataJSON();writes.push(body);assert.equal(body.telegramId,id);assert.ok(body.requestId);assert.equal(route.request().headers().authorization,'Bearer fixture-session');
      if(denied){status=403;data={ok:false,message:'Админские права сняты'};}
-     else {awards=[...body.achievements];data={ok:true,changed:true,achievements:[...awards],achievementCatalog:catalog,journalEntry:{requestId:body.requestId,eventId:body.requestId,operation:'achievements'}};}
+     else {awards=[...body.achievements];journal.push({requestId:body.requestId,eventId:body.requestId});data={ok:true,changed:true,achievements:[...awards],achievementCatalog:catalog,journalEntry:{requestId:body.requestId,eventId:body.requestId,operation:'achievements'}};}
     }
+    if(u.pathname==='/admin-write'){recordWrites++;const body=route.request().postDataJSON();personName=body.payload.changes.name;revision='r2';journal.push({requestId:body.requestId});data={ok:true,requestId:body.requestId,entityType:'participant',entityKey:id,record:participant(),revision,adminSnapshot:{queued:true}};}
     return route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
    }
    return route.fulfill({body:'',contentType:'application/javascript'});
   });
-  await page.goto('https://fixture.test/app-v0624.html');
+  await page.goto('https://fixture.test/app-v0625.html');
   await page.waitForFunction(()=>document.getElementById('royalStartup').hidden,{},{timeout:15000});
   const home=()=>page.evaluate(()=>renderPage('home'));
   const back=async()=>{await page.locator('[data-royal-back]').first().click();await page.waitForSelector('#selfProfileCard:not([hidden]) .self-project-achievements-v0624');};
@@ -66,6 +67,21 @@ if(out)fs.mkdirSync(out,{recursive:true});
    denied=true;await first.uncheck();await page.locator('[data-admin-achievements-save]').click();await page.waitForSelector('[data-admin-achievements-status].is-error');assert.deepEqual(awards,['mayak','mayak2']);assert.equal(await page.evaluate(()=>snapshotState.participants[0].achievements.length),2);
    if(out)await page.screenshot({path:path.join(out,`admin-awards-${width}.png`),fullPage:true});
    assert.equal(writes.length,4);
+   // Reproduce the reported failure: change an award, then use only the bottom Save.
+   denied=false;
+   await page.locator('[data-admin-achievements-toggle]').click();await page.locator('[data-admin-achievements-toggle]').click();
+   assert.equal(await first.isChecked(),false,'collapsing the award section retains the draft');
+   await page.locator('[data-write-participant-form] .is-save').click();
+   await page.waitForSelector('[data-admin-write-modal]',{state:'detached'});assert.deepEqual(awards,['mayak2']);assert.equal(recordWrites,0,'award-only edits do not write unchanged table fields');
+   // A mixed edit saves both the award and the actual participant change.
+   await page.locator('.royal-admin-participant-detail [data-admin-edit-participant]').click();await page.locator('[data-admin-achievements-toggle]').click();
+   await first.check();await page.locator('[data-write-field="name"]').fill('Новое имя');
+   await page.locator('[data-write-participant-form] .is-save').click();await page.waitForSelector('[data-admin-write-modal]',{state:'detached'});
+   assert.deepEqual(awards,['mayak','mayak2']);assert.equal(personName,'Новое имя');assert.equal(recordWrites,1);
+   // A denied award write must keep the form and must not write participant fields.
+   await page.locator('.royal-admin-participant-detail [data-admin-edit-participant]').click();await page.locator('[data-admin-achievements-toggle]').click();
+   denied=true;await first.uncheck();await page.locator('[data-write-participant-form] .is-save').click();await page.waitForSelector('[data-admin-achievements-status].is-error');
+   assert.equal(await page.locator('[data-admin-write-modal]').count(),1);assert.equal(recordWrites,1);assert.deepEqual(awards,['mayak','mayak2']);
   }else assert.equal(await page.locator('[data-admin-mode]').count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
   console.log('PASS own achievements, project/rank/team links, member/admin roles and award grant/revoke',width);await page.close();

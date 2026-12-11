@@ -209,7 +209,7 @@
       return;
     }
     const script = document.createElement('script');
-    script.src = `admin-write-v0600-v3.js?v=${CACHE}&saveRepair=20261015-team-load1`;
+    script.src = `admin-write-v0600-v3.js?v=${CACHE}&saveRepair=20261210-award-form1`;
     script.async = false;
     script.dataset.adminWriteV0600V3 = '1';
     script.addEventListener('load', loadPhotoModule, { once:true });
