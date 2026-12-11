@@ -375,3 +375,7 @@ Current entrypoint must have one window-capture click owner for Telegram anchors
 ## Android Telegram navigation supersedes v0.6.27 SDK-only rule (2026-12-11)
 
 Owner confirmed v0.6.27 did not fix repeated opens. For WebApp platform android, use main-frame navigation of the original HTTPS Telegram link so Telegram's native URL interceptor owns it; never use tg:// as a universal workaround (client protocol allowlist). Other platforms retain SDK routing. Keep exact message/topic/query destination, one navigation per click and no reload/timed retries. Tests must distinguish repeated SDK-call mocks from main-frame navigation/interception and from real native-phone acceptance. No claim of successful phone acceptance without user/runtime evidence.
+
+## Android private-post sheet workaround supersedes v0.6.28 route (2026-12-11)
+
+For supported Android private-post links only, v0.6.29 selects native openmessage through a fresh popup because that branch calls dismissAllWeb with retained tabs. Do not mistake repeated SDK-call or HTTP204 mocks for native sheet acceptance. Retain raw source href and exact numeric chat/post IDs. Unknown/comment/media parameters stay on the original route; other clients are unchanged. Do not use WebApp.close, reload, timed retries or duplicate navigations. Internal Android link/popup compatibility and topic/aggregate view behavior require real client acceptance; keep prior rejected releases explicitly rejected in state history.
