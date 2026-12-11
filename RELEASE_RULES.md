@@ -371,3 +371,7 @@ A temporary Bot API transport/upstream failure is unavailable verification, neve
 ## Telegram message navigation (2026-12-11)
 
 Current entrypoint must have one window-capture click owner for Telegram anchors, including battle-base target=_blank source links and Specnaz history links. Use the current Telegram.WebApp.openTelegramLink on every activation; preserve exact message/thread URL and request fresh native resolution. Do not restore touchend navigation, timed duplicate calls, per-URL permanent locks or a requirement for focus/visibility events after native return. Preserve browser href fallback and external/modified/download behavior. Keep repeated touch/click/keyboard navigation and absent-return-event coverage in browser CI. Native Android acceptance must be distinguished from a controlled bridge fixture.
+
+## Android Telegram navigation supersedes v0.6.27 SDK-only rule (2026-12-11)
+
+Owner confirmed v0.6.27 did not fix repeated opens. For WebApp platform android, use main-frame navigation of the original HTTPS Telegram link so Telegram's native URL interceptor owns it; never use tg:// as a universal workaround (client protocol allowlist). Other platforms retain SDK routing. Keep exact message/topic/query destination, one navigation per click and no reload/timed retries. Tests must distinguish repeated SDK-call mocks from main-frame navigation/interception and from real native-phone acceptance. No claim of successful phone acceptance without user/runtime evidence.

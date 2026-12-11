@@ -1413,3 +1413,16 @@ PR #127 merged 56c829d7f1c4f46996d70578c6cba83028a7f35c; candidate 927776235cdbb
 
 PUBLISHED: Pages run 48791737238 SUCCESS (release gate, complete application regressions, publish); Sosiska run 48791737150 SUCCESS. Public HTTP readback exactly matches app.html, index.html, app-v0627.html, changelog-v0627.js and telegram-message-links-v0627.js. Worker 1.46 was not redeployed. Reopen once to load 0.6.27; subsequent source-link opens should preserve the existing app screen.
 
+
+## 11.12.2026 — v0.6.28: Android main-frame Telegram navigation
+
+Owner rejected v0.6.27: repeat opens still fail and confirmed the displayed build is 0.6.27. Previous repeated-SDK-call browser tests were not evidence that the native Android problem was solved. Do not report that release as accepted.
+
+For Telegram WebApp platform android only, the shared click handler now calls location.assign on the original normalized HTTPS t.me destination. Telegram Android's shouldOverrideUrlLoading handles approved HTTPS Telegram navigation through onOpenUri with suppressPopup=false, bypassing web_app_open_tg_link and target=_blank. Other clients keep SDK handling. No tg:// conversion: Android's default webAppAllowedProtocols is http/https, so tg:// is not a reliable alternate path. Source research: official Telegram Android BotWebViewContainer.java and MessagesController.java, plus core.telegram.org/api/links. The user's exact native state has not been captured; this is a distinct routing correction, not a proved diagnosis of that state.
+
+No reload, timed retry, URL lock, Worker deployment, authorization, data/cache or achievement changes. Complete message/topic/comment/media query destinations stay intact. New app-v0628.html and changelog-v0628.js retain all prior release history.
+
+399 app contracts PASS. Chromium 320/390/768 PASS: repeated existing SDK paths; Android performs six actual main-frame HTTPS requests when the SDK throws, exact URLs retained and document retained by simulated interception (HTTP204). This models the URL interception; it does not execute Android Telegram. Real phone acceptance remains pending.
+
+PR #128 merge 8d20b25fefbf6e317fc91f65286361fe6b5a3e9e; source 8e59c531a5cced2197a1de7eb506f86690ab7ba9. PUBLISHED: Pages run 48805173720 SUCCESS (release gate, complete application regressions, publish); Sosiska run 48805173705 SUCCESS. Public HTTP readback matches all five changed frontend files. Worker 1.46 unchanged. Await actual Android phone acceptance; owner should reopen once to load 0.6.28 then try repeated message opens without reopening.
+
