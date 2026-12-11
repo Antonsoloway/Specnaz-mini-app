@@ -1391,3 +1391,14 @@ PR #125 merged 8138beb2b6a38b073afc5e539b0f60d8eb7b8bd3. Pages run 48760824756 c
 
 Wrangler deploy exit0; Worker 1.45.0, version aa69b3ae-2c08-40e0-9b70-dc9fca9608f2. Cloudflare deployment5295c3da-5b63-463a-ba9c-7569dc15c9e8 confirmed 100% rollout at 13:12:53 MSK. No bindings, migrations, secrets, quotas or account-plan changes. Direct relay health read from executor returned HTTP403; do not claim real signed-phone acceptance or live health readback from that attempt. User has been asked to reopen the second phone and report the result; acceptance remains pending.
 
+
+## 11.12.2026 — v0.6.26 / Worker 1.46: battle-base reliability
+
+Owner reported intermittent WORKER_TIMEOUT while opening the battle archive. Client cutoff was 5 seconds while the source index fetch can take 25 seconds plus fresh admin authorization. Battle-base transport now has a separate 35-second budget and never falls back to GAS. Other route budgets are unchanged.
+
+The archive keeps successful filter-specific pages in memory within the current authenticated session, displays them while refreshing, and preserves them on transient failure. Uncached filters do not inherit unrelated results; session changes and definitive authorization failures clear private views. Worker fetch/body parsing has a real bounded deadline. A failed refresh may serve an existing index up to seven days old, marked stale, without advancing its age; fresh admin authorization remains mandatory on every request. Gateway401/403 never uses stale fallback. No D1 migration, binding, secret, account-plan or award-registry change.
+
+Candidate 5e5f48d; PR #126 merged 05eca432961dd6c1e90c4521bbb3bc83669f429c. 396 app contracts PASS. Actual transport/browser fixtures at 320/390/768 PASS, including a 5500ms first response, retained results on 503/reopen, filter isolation and 403/session purge. These are controlled fixtures, not real signed-account production acceptance.
+
+Pages run 48789058351 completed SUCCESS: release gate, complete application regressions and publication. Sosiska run 48789058370 SUCCESS. Public HTTP readback matches all seven changed frontend files. Wrangler deploy exit0, Worker 1.46.0 version 10fdc616-5bca-4799-b1ef-3e26a168dc51. Active entrypoint app-v0626.html / changelog-v0626.js; permanent redirects preserve Telegram query/hash. No real signed-phone production acceptance or live health readback is claimed. Cloudflare deployment da85f3f6-51b4-4584-8d7a-4f4d658f8d3e confirms 100% rollout at 16:13:20 MSK.
+

@@ -1,3 +1,13 @@
+## 11.12.2026 — v0.6.26 / Worker 1.46: battle-base reliability
+
+Owner reported intermittent WORKER_TIMEOUT while opening the battle archive. Client cutoff was 5 seconds while the source index fetch can take 25 seconds plus fresh admin authorization. Battle-base transport now has a separate 35-second budget and never falls back to GAS. Other route budgets are unchanged.
+
+The archive keeps successful filter-specific pages in memory within the current authenticated session, displays them while refreshing, and preserves them on transient failure. Uncached filters do not inherit unrelated results; session changes and definitive authorization failures clear private views. Worker fetch/body parsing has a real bounded deadline. A failed refresh may serve an existing index up to seven days old, marked stale, without advancing its age; fresh admin authorization remains mandatory on every request. Gateway401/403 never uses stale fallback. No D1 migration, binding, secret, account-plan or award-registry change.
+
+Candidate 5e5f48d; PR #126 merged 05eca432961dd6c1e90c4521bbb3bc83669f429c. 396 app contracts PASS. Actual transport/browser fixtures at 320/390/768 PASS, including a 5500ms first response, retained results on 503/reopen, filter isolation and 403/session purge. These are controlled fixtures, not real signed-account production acceptance.
+
+Pages run 48789058351 completed SUCCESS: release gate, complete application regressions and publication. Sosiska run 48789058370 SUCCESS. Public HTTP readback matches all seven changed frontend files. Wrangler deploy exit0, Worker 1.46.0 version 10fdc616-5bca-4799-b1ef-3e26a168dc51. Active entrypoint app-v0626.html / changelog-v0626.js; permanent redirects preserve Telegram query/hash. No real signed-phone production acceptance or live health readback is claimed. Cloudflare deployment da85f3f6-51b4-4584-8d7a-4f4d658f8d3e confirms 100% rollout at 16:13:20 MSK.
+
 ## 11.12.2026 — v0.6.25 / Worker 1.45 PUBLISHED: resilient membership verification
 
 Owner reported MEMBERSHIP_UNAVAILABLE on a second phone and confirmed both phones use the same Telegram account. Existing code allowed a single 2.5-second Telegram probe; frontend transport retried network exceptions but returned this HTTP503 directly to the fatal screen. The exact upstream error of the phone incident was not captured, so retry hardening is not proof of that specific Bot API failure category.
@@ -161,11 +171,11 @@ end-to-end authenticated media playback is not claimed.
 
 Cause: the public visibility policy returned early unless the build was exactly0.6.1, so releases0.6.2+ skipped it. The previous0.6.12 regression fixture omitted the real visibility module; that coverage gap is corrected. Visibility is now version-independent, reconciles counters with the same current-roster helper used by cards, runs on snapshot arrival and synchronously before public-list rendering, and hides inactive/empty teams. Paused teams with current members remain. Admin data/list/rankings remain complete.
 
-The authenticated snapshot now reads a bounded cached private CRM projection and returns only authoritative team F specnaz total, distinct scored-member count, I activityBase and J activityOutside. No private participant/editor/journal or agent event/help payload is exposed. Public response counters are recomputed from authorized current participant memberships, inactive/empty teams are removed on the server too, and stats/hash/ETag reflect the resulting public projection. The cache deduplicates reads, isolates repository/path/credentials, bounds response-body time and uses at most10-minute stale aggregate fallback on transient errors. Positive totals retain the prior scored-member tie breaker; zero totals use base activity then outside activity, preserving source order on complete ties. Shared logic covers public/active directories and the admin F ranking. No Apps Script/Sheet source changes. Health marker teamDirectory=crm-aggregates-v1 identifies the required Worker rollout. Published PR85:source58bea81fd4ebf9edf430515f5f18ebfe939ff68a/tree20ce0941c84cd3481d5ad0380b6a6ebb66f03102, mergeff9329a26b11dc47d3bd152278fdc6d0fd21ea83. Local211 Node/asset/admin tests and Edge scenarios at320/390/768 PASS. Both complete source CI39264988163/39264993004 PASS including211 checks, real workerd signed-session/public-projection/private-field isolation and all browser regressions. Pages39265374209 PASS; all7 live release artifacts byte-match reviewed source. Workers Buildb6bc2e35-5790-4673-8982-7fdaee7b52cb SUCCESS. Cloud-browser live health shows teamDirectory=crm-aggregates-v1 and unauthenticated /snapshot returns SESSION_MISSING. Main CI39265373558 pending at this checkpoint. Native Telegram acceptance remains unverified.
+The authenticated snapshot now reads a bounded cached private CRM projection and returns only authoritative team F specnaz total, distinct scored-member count, I activityBase and J activityOutside. No private participant/editor/journal or agent event/help payload is exposed. Public response counters are recomputed from authorized current participant memberships, inactive/empty teams are removed on the server too, and stats/hash/ETag reflect the resulting public projection. The cache deduplicates reads, isolates repository/path/credentials, bounds response-body time and uses at most10-minute stale aggregate fallback on transient errors. Positive totals retain the prior scored-member tie breaker; zero totals use base activity then outside activity, preserving source order on complete ties. Shared logic covers public/active directories and the admin F ranking. No Apps Script/Sheet source changes. Health marker teamDirectory=crm-aggregates-v1 identifies the required Worker rollout. Published PR85:source58bea81fd4ebf9edf430515f5f18ebfe939ff68a/tree20ce0941c84cd3481d5ad0380b6a6ebb66f03102, mergeff9329a26b11dc47d3bd152278fdc6d0fd21ea83. Local211 Node/asset/admin tests and Edge scenarios at 320/390/768 PASS. Both complete source CI39264988163/39264993004 PASS including211 checks, real workerd signed-session/public-projection/private-field isolation and all browser regressions. Pages39265374209 PASS; all7 live release artifacts byte-match reviewed source. Workers Buildb6bc2e35-5790-4673-8982-7fdaee7b52cb SUCCESS. Cloud-browser live health shows teamDirectory=crm-aggregates-v1 and unauthenticated /snapshot returns SESSION_MISSING. Main CI39265373558 pending at this checkpoint. Native Telegram acceptance remains unverified.
 
 ## 19.10.2026 — v0.6.12 team ordering published
 
-The public team list previously retained snapshot source order; the private F ranking used alphabetical ties. A shared game-scoped sorter now orders the public directory and active-team directory by summed current CRM member specnaz points, then by distinct members with positive points. The private «Общий спецназ» ranking retains authoritative Команды!F and uses the same member-count tie breaker from private participants. Repeated slots/IDs do not inflate member counts; zero-point members do not improve ties. Exact CRM name + canonical game identity preserves symbols and RM/RK separation; sorting is local, recomputed on render, and restores the original snapshot array. Current public sums were compared with every corresponding private F value:112/112 match. Search/game filters, raw routing and inactive visibility policy remain intact. No Worker or Apps Script changes. Added v0.6.12 entrypoint/history, launch redirects preserving query/hash, version guard reading entrypoint build, and cache revisions. Validation:205 Node/asset/admin checks PASS, plus native team rendering/search/RM filtering/detail return/active teams/private F ranking/fresh score updates in Chromium-based Edge at320/390/768 PASS. Local source34a2ae7 validated. Explicit user authorization received19.10.2026. Published via PR84, source805e02452163316f6fab8d626acec80719eec436/tree266f889ed33831d47836b66d276f553974e16c20, merged2b258e6e9ab52067f99ac98b219337fd0d4e903e. Both source CI39262130967/39262137172 PASS:205 Node/asset/admin tests, workerd/cold-start/isolation and all browser checks. Pages39262439711 PASS. All8 live release files byte-match reviewed source. Main CI39262440479 also PASS. Native Telegram acceptance remains unverified.
+The public team list previously retained snapshot source order; the private F ranking used alphabetical ties. A shared game-scoped sorter now orders the public directory and active-team directory by summed current CRM member specnaz points, then by distinct members with positive points. The private «Общий спецназ» ranking retains authoritative Команды!F and uses the same member-count tie breaker from private participants. Repeated slots/IDs do not inflate member counts; zero-point members do not improve ties. Exact CRM name + canonical game identity preserves symbols and RM/RK separation; sorting is local, recomputed on render, and restores the original snapshot array. Current public sums were compared with every corresponding private F value:112/112 match. Search/game filters, raw routing and inactive visibility policy remain intact. No Worker or Apps Script changes. Added v0.6.12 entrypoint/history, launch redirects preserving query/hash, version guard reading entrypoint build, and cache revisions. Validation:205 Node/asset/admin checks PASS, plus native team rendering/search/RM filtering/detail return/active teams/private F ranking/fresh score updates in Chromium-based Edge at 320/390/768 PASS. Local source34a2ae7 validated. Explicit user authorization received19.10.2026. Published via PR84, source805e02452163316f6fab8d626acec80719eec436/tree266f889ed33831d47836b66d276f553974e16c20, merged2b258e6e9ab52067f99ac98b219337fd0d4e903e. Both source CI39262130967/39262137172 PASS:205 Node/asset/admin tests, workerd/cold-start/isolation and all browser checks. Pages39262439711 PASS. All8 live release files byte-match reviewed source. Main CI39262440479 also PASS. Native Telegram acceptance remains unverified.
 
 ## 19.10.2026 — v0.6.11 owner-only metrics published
 
@@ -177,15 +187,15 @@ Owner report НА АЗАРТЕ ID4150799287, TeamLogo140 should be Russia expose
 
 ## 18.10.2026 — v0.6.9 published: RK emblems replace emoji across CRM surfaces
 
-Owner reported missing RK icon replacement in directory rows. Shared visible-only CRM decorator now supports both games, game-scoped logo cache, public/admin lists, membership links, profiles and rankings. Original names/routes stay intact; loaded images alone suppress prefixes. Unlink/access revocation removes stale images. PR81 merged as a8fc2d78244aee5ddd662d28f81f4b9093caa8da, reviewed source69884840b5e25ad12611266ff907436f1168625c. Source CI39163164235 PASS (153 Node/asset,32 admin, workerd/isolation and all browser checks). RK browser checks include full app CSS at320/390/768, public directory, admin list/ranking, participant/profile links, same-ID RM/RK isolation, visibility gating, max2requests, raw routing identity, broken-image fallback, unlink and revocation. Pages39163459083 build/deploy/report PASS; all seven public release files byte-match reviewed source. Main CI39163458904 pending at documentation time. Apps Script/Worker source unchanged. Telegram owner acceptance remains unverified.
+Owner reported missing RK icon replacement in directory rows. Shared visible-only CRM decorator now supports both games, game-scoped logo cache, public/admin lists, membership links, profiles and rankings. Original names/routes stay intact; loaded images alone suppress prefixes. Unlink/access revocation removes stale images. PR81 merged as a8fc2d78244aee5ddd662d28f81f4b9093caa8da, reviewed source69884840b5e25ad12611266ff907436f1168625c. Source CI39163164235 PASS (153 Node/asset,32 admin, workerd/isolation and all browser checks). RK browser checks include full app CSS at 320/390/768, public directory, admin list/ranking, participant/profile links, same-ID RM/RK isolation, visibility gating, max2requests, raw routing identity, broken-image fallback, unlink and revocation. Pages39163459083 build/deploy/report PASS; all seven public release files byte-match reviewed source. Main CI39163458904 pending at documentation time. Apps Script/Worker source unchanged. Telegram owner acceptance remains unverified.
 
 ## 18.10.2026 — v0.6.8 published: emblem then name, RK emoji parity
 
-Owner rejected the title above the emblem. Both RM/RK now put the emblem first and the full title to its right in the same row. Places/stars follow below; help remains hidden. Browser regression checks both games, title geometry and complete one-line names at320/390/768. Recovered RM rules from PR57/58/59 and prior conversation: no separator, retain manual emoji/internal spaces, Save required, suppress prefix only beside a loaded emblem. Applied to the independent 184-ID RK catalogue, picker and existing linked editor with the same race/draft guards. Browser checks include actual save payload and image success/error fallback. PR80 merged as d61909270392a0e42de7ba87fe6cc8ca1b63b35c; reviewed source6e4030b. Both source CI39161978169/39161981645 PASS (153 Node/asset tests,32 admin tests, workerd/isolation and complete browser regressions). Pages39162139242 PASS; eight public files byte-match reviewed source, including entrypoint and both changed RK emblem modules. Main CI39162139307 still running at documentation time. No Apps Script/Worker source changes. Telegram owner acceptance remains to be confirmed.
+Owner rejected the title above the emblem. Both RM/RK now put the emblem first and the full title to its right in the same row. Places/stars follow below; help remains hidden. Browser regression checks both games, title geometry and complete one-line names at 320/390/768. Recovered RM rules from PR57/58/59 and prior conversation: no separator, retain manual emoji/internal spaces, Save required, suppress prefix only beside a loaded emblem. Applied to the independent 184-ID RK catalogue, picker and existing linked editor with the same race/draft guards. Browser checks include actual save payload and image success/error fallback. PR80 merged as d61909270392a0e42de7ba87fe6cc8ca1b63b35c; reviewed source6e4030b. Both source CI39161978169/39161981645 PASS (153 Node/asset tests,32 admin tests, workerd/isolation and complete browser regressions). Pages39162139242 PASS; eight public files byte-match reviewed source, including entrypoint and both changed RK emblem modules. Main CI39162139307 still running at documentation time. No Apps Script/Worker source changes. Telegram owner acceptance remains to be confirmed.
 
 ## 18.10.2026 — v0.6.7 published: no help, complete one-line titles
 
-Owner confirmed the RK linked card works. Team cards now hide weekly team help and leader/co-leader help in both RM/RK. Player rows contain crowns/cups and level. Complete names render on a full-width single line, measured to fit by font size without truncation or ellipsis. Raw CRM text stays intact; fit runs after render/width/font/emblem changes, and disconnected card observers are released. Owner examples MICKEY KINGDOM and FGHBBBJNCDTHBCF plus20 wide characters pass at320/390/768 under complete app CSS. PR79 mergedc7b73a83cd3d12702d21de101f2f2c8b3db14863. Source CI39160679353/39160677135 PASS (152Node,32admin,workerd/isolation/all browser checks), Pages39160862987 PASS. Seven public files match reviewed source. Main CI39160863033: in_progress at documentation time. Apps Script/Worker source and observation/profile/history data unchanged.
+Owner confirmed the RK linked card works. Team cards now hide weekly team help and leader/co-leader help in both RM/RK. Player rows contain crowns/cups and level. Complete names render on a full-width single line, measured to fit by font size without truncation or ellipsis. Raw CRM text stays intact; fit runs after render/width/font/emblem changes, and disconnected card observers are released. Owner examples MICKEY KINGDOM and FGHBBBJNCDTHBCF plus20 wide characters pass at 320/390/768 under complete app CSS. PR79 mergedc7b73a83cd3d12702d21de101f2f2c8b3db14863. Source CI39160679353/39160677135 PASS (152Node,32admin,workerd/isolation/all browser checks), Pages39160862987 PASS. Seven public files match reviewed source. Main CI39160863033: in_progress at documentation time. Apps Script/Worker source and observation/profile/history data unchanged.
 
 ## 18.10.2026 — v0.6.6 RK team links published
 
@@ -934,7 +944,7 @@ which returnedNOT_FOUND and was not used as evidence.
 
 Live Worker healthHTTP200/version1.41.0retained. New routes verified by exact
 400INVALID_REQUEST(other game),405METHOD_NOT_ALLOWED(POST),204OPTIONS,
-401SESSION_MISSING and403ORIGIN_DENIEDresponses. Existing metadata version is
+401SESSION_MISSING and 403ORIGIN_DENIEDresponses. Existing metadata version is
 unchanged by this isolated wrapper. Cloudflare management deployment ID was not
 read: available OAuth metadata requests returned401/403; no login/secret change attempted.
 Frontend app-v0600 actually serves team-live-v061.js/css and the updated picker/editor.
@@ -1019,13 +1029,13 @@ message, stops the loading placeholder and exposes saved photo; prior successful
 data is retained during a failed refresh.
 
 Description spans full width; leadership uses full-width name row plus three
-metrics below. Ochki mne/Nurochka/JluceH0K fit one line at320px. Original photos
+metrics below. Ochki mne/Nurochka/JluceH0K fit one line at 320px. Original photos
 and names untouched. Cache marker20261015-v061-card-repair1; dynamic edit-loader
 cache refreshed. Frontend only; no backend/Sheet/watch/bot/secret changes.
 
 124 Node tests PASS. Existing mobile card/picker fixtures PASS. New regression
 uses ALL current entry CSS and actual transport, emblem, edit-UX and photo-form
-modules at320/390/768px: single host, editor name/ID/file input preserved,6second
+modules at 320/390/768px: single host, editor name/ID/file input preserved,6second
 response plus network retry, error/screenshot recovery and refresh PASS, zero
 overflow/page errors. Original observer pair fails the single-host assertion.
 Publication and native Telegram acceptance pending.
@@ -1039,7 +1049,7 @@ Pages38640262516 PASS. Root-cause regression reproduces29hosts before fix,
 then one stable host with actual dynamic edit-UX, photo-form and all entry CSS.
 Final narrow follow-up: absent/unknown emblem keeps the team title wide instead
 of leaving it in the icon column. Added an explicit no-logo layout assertion
-at320/390/768 and refreshed cache marker20261015-v061-card-repair2. Same
+at 320/390/768 and refreshed cache marker20261015-v061-card-repair2. Same
 124Node checks and mobile response/retry/editor fixtures apply. Final publication
 verification follows; native Telegram acceptance remains owner-side.
 
@@ -1157,7 +1167,7 @@ Date labels explicitly mean changes observed between checks, not exact departure
 times; left vs excluded is not inferred. Partial/gapped history is marked as such.
 A manual capture refreshes team+period, preserving the chosen roster/history tab.
 
-127Node checks PASS. New browser regression at320/390/768 with all actual entry
+127Node checks PASS. New browser regression at 320/390/768 with all actual entry
 CSS covers multi-page history, joins/exits/returns, same names, baseline, red/green
 roster, historical drilldown, reopen without duplicates, empty/gapped history and
 zero overflow. Full CI/publication pending; native Telegram acceptance owner-side.
@@ -1288,7 +1298,7 @@ Existing stored prose is never silently rewritten or translated. A new analysis
 run is required for the new language contract. Prompt instructions reduce but
 do not prove absence of hallucinations; no real-provider acceptance claimed.
 
-138Node checks PASS. New browser fixture with all real entry CSS at320/390/768
+138Node checks PASS. New browser fixture with all real entry CSS at 320/390/768
 verifies50-player default collapse/state,24compact cells, one-line clock/rates,
 no horizontal overflow, hour drilldown, safe HTML escaping and old/new report
 rendering. Membership fixture PASS; chart/history fixture result recorded in
@@ -1340,7 +1350,7 @@ of every catalogue image; no backend or CRM data change.
 
 ### One-line team directory titles15.10.2026
 Directory title occupies full card width above screenshot/active-team badge.
-Names from owner screenshots fit one line at320/390/768. Extreme-length names
+Names from owner screenshots fit one line at 320/390/768. Extreme-length names
 use ellipsis with unchanged raw CRM identity. New full-CSS browser regression
 included in CI. Release marker20261015-v061-team-title1.
 
