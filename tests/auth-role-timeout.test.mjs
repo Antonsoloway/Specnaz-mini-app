@@ -25,7 +25,7 @@ function authRequest() {
 }
 
 for (const scenario of ['slow','left','kicked','member','restricted','administrator']) {
-  test('authenticated CRM participant with Telegram role lookup ' + scenario, {timeout: 6000}, async t => {
+  test('authenticated CRM participant with Telegram role lookup ' + scenario, {timeout: 8000}, async t => {
     t.mock.method(globalThis, 'fetch', async (url, options) => {
       if (new URL(url).hostname === 'api.github.com') {
         return Response.json({ participants: [{ telegramId: '42', chatState: '\u0412 \u0447\u0430\u0442\u0435' }] });
@@ -67,4 +67,44 @@ test('an existing admin session loses authority on demotion and exit', async t =
   assert.equal((await (await checkActiveSession(request,env)).json()).error,'ROLE_CHANGED');
   status = 'left';
   assert.equal((await (await checkActiveSession(request,env)).json()).error,'NOT_IN_CHAT');
+});
+
+for (const first of ['network','upstream','rate-limit','malformed']) {
+  test('membership recovers from one transient '+first+' failure without a cached verdict', async t => {
+    let calls=0;
+    t.mock.method(globalThis,'fetch',async url=>{
+      if(new URL(url).hostname==='api.github.com')return Response.json({participants:[{telegramId:'42',chatState:'В чате'}]});
+      calls++;
+      if(calls===1){
+        if(first==='network')throw new TypeError('network unavailable');
+        if(first==='malformed')return Response.json({});
+        return Response.json({ok:false,error_code:first==='rate-limit'?429:502,parameters:{retry_after:0}},{status:first==='rate-limit'?429:502});
+      }
+      return Response.json({ok:true,result:{status:'member'}});
+    });
+    const response=await worker.fetch(authRequest(),env);assert.equal(response.status,200);assert.equal((await response.json()).access,true);assert.equal(calls,2);
+  });
+}
+test('a definitive Telegram denial is not retried or replaced by an earlier success',async t=>{
+  let calls=0;
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(new URL(url).hostname==='api.github.com')return Response.json({participants:[{telegramId:'42',chatState:'В чате'}]});
+    calls++;return Response.json({ok:true,result:{status:calls===1?'member':'left'}});
+  });
+  assert.equal((await worker.fetch(authRequest(),env)).status,200);
+  const denied=await worker.fetch(authRequest(),env);assert.equal(denied.status,403);assert.equal((await denied.json()).error,'NOT_IN_CHAT');assert.equal(calls,2);
+});
+test('permanent Bot API errors fail closed without a retry storm',async t=>{
+  let calls=0;t.mock.method(globalThis,'fetch',async url=>{
+    if(new URL(url).hostname==='api.github.com')return Response.json({participants:[{telegramId:'42',chatState:'В чате'}]});
+    calls++;return Response.json({ok:false,error_code:400},{status:400});
+  });
+  const response=await worker.fetch(authRequest(),env);const data=await response.json();assert.equal(response.status,503);assert.equal(data.retryable,false);assert.equal(data.session,undefined);assert.equal(calls,1);
+});
+test('membership deadline also bounds a stalled response body', {timeout:8000},async t=>{
+  let calls=0;t.mock.method(globalThis,'fetch',async url=>{
+    if(new URL(url).hostname==='api.github.com')return Response.json({participants:[{telegramId:'42',chatState:'В чате'}]});
+    calls++;return {ok:true,status:200,json:()=>new Promise(()=>{})};
+  });
+  const response=await worker.fetch(authRequest(),env);const data=await response.json();assert.equal(response.status,503);assert.equal(data.session,undefined);assert.equal(data.retryable,true);assert.equal(calls,2);
 });
