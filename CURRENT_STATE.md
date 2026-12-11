@@ -1,3 +1,13 @@
+## 11.12.2026 — v0.6.27: repeatable Telegram message links
+
+Owner reported source links work once, then stop after returning from Telegram, in both battle base and Specnaz history. Battle-base anchors used target=_blank; history had a separate touchend/click router with a 900ms URL dedup window. The precise native Android failure was not captured; these inconsistent navigation routes were replaced, rather than claiming a reproduced native-client diagnosis.
+
+New telegram-message-links-v0627.js owns t.me/telegram.me anchor clicks at window capture before SDK/legacy document routers. It resolves the current WebApp object on every click and invokes openTelegramLink with force_request:true; exact message/thread query is retained. No touchend cancellation, per-URL lock, delayed retry or lifecycle dependency. External/modified/download links are left alone; real href remains available when the bridge is absent or throws. The old history-link-reliability-v061-v2.js is excluded only from the current entrypoint; all prior releases stay intact. Worker 1.46, battle-base data/cache and achievements are unchanged.
+
+PR #127 merged 56c829d7f1c4f46996d70578c6cba83028a7f35c; candidate 927776235cdbbd14de75199bcb9602069f3ad676. 396 app contracts PASS. Chromium fixture at 320/390/768 PASS: six alternating touch opens without any return events, repeated mouse/keyboard opens, lifecycle events, replacing SDK object, external isolation and exception fallback. The browser mocks the native bridge; real Android Telegram repeated navigation acceptance remains pending.
+
+PUBLISHED: Pages run 48791737238 SUCCESS (release gate, complete application regressions, publish); Sosiska run 48791737150 SUCCESS. Public HTTP readback exactly matches app.html, index.html, app-v0627.html, changelog-v0627.js and telegram-message-links-v0627.js. Worker 1.46 was not redeployed. Reopen once to load 0.6.27; subsequent source-link opens should preserve the existing app screen.
+
 ## 11.12.2026 — v0.6.26 / Worker 1.46: battle-base reliability
 
 Owner reported intermittent WORKER_TIMEOUT while opening the battle archive. Client cutoff was 5 seconds while the source index fetch can take 25 seconds plus fresh admin authorization. Battle-base transport now has a separate 35-second budget and never falls back to GAS. Other route budgets are unchanged.

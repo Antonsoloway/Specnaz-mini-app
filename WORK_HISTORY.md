@@ -1402,3 +1402,14 @@ Candidate 5e5f48d; PR #126 merged 05eca432961dd6c1e90c4521bbb3bc83669f429c. 396 
 
 Pages run 48789058351 completed SUCCESS: release gate, complete application regressions and publication. Sosiska run 48789058370 SUCCESS. Public HTTP readback matches all seven changed frontend files. Wrangler deploy exit0, Worker 1.46.0 version 10fdc616-5bca-4799-b1ef-3e26a168dc51. Active entrypoint app-v0626.html / changelog-v0626.js; permanent redirects preserve Telegram query/hash. No real signed-phone production acceptance or live health readback is claimed. Cloudflare deployment da85f3f6-51b4-4584-8d7a-4f4d658f8d3e confirms 100% rollout at 16:13:20 MSK.
 
+
+## 11.12.2026 — v0.6.27: repeatable Telegram message links
+
+Owner reported source links work once, then stop after returning from Telegram, in both battle base and Specnaz history. Battle-base anchors used target=_blank; history had a separate touchend/click router with a 900ms URL dedup window. The precise native Android failure was not captured; these inconsistent navigation routes were replaced, rather than claiming a reproduced native-client diagnosis.
+
+New telegram-message-links-v0627.js owns t.me/telegram.me anchor clicks at window capture before SDK/legacy document routers. It resolves the current WebApp object on every click and invokes openTelegramLink with force_request:true; exact message/thread query is retained. No touchend cancellation, per-URL lock, delayed retry or lifecycle dependency. External/modified/download links are left alone; real href remains available when the bridge is absent or throws. The old history-link-reliability-v061-v2.js is excluded only from the current entrypoint; all prior releases stay intact. Worker 1.46, battle-base data/cache and achievements are unchanged.
+
+PR #127 merged 56c829d7f1c4f46996d70578c6cba83028a7f35c; candidate 927776235cdbbd14de75199bcb9602069f3ad676. 396 app contracts PASS. Chromium fixture at 320/390/768 PASS: six alternating touch opens without any return events, repeated mouse/keyboard opens, lifecycle events, replacing SDK object, external isolation and exception fallback. The browser mocks the native bridge; real Android Telegram repeated navigation acceptance remains pending.
+
+PUBLISHED: Pages run 48791737238 SUCCESS (release gate, complete application regressions, publish); Sosiska run 48791737150 SUCCESS. Public HTTP readback exactly matches app.html, index.html, app-v0627.html, changelog-v0627.js and telegram-message-links-v0627.js. Worker 1.46 was not redeployed. Reopen once to load 0.6.27; subsequent source-link opens should preserve the existing app screen.
+
