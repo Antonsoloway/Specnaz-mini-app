@@ -1,3 +1,9 @@
+## 11.12.2026 — v0.6.28 REJECTED by owner; video evidence, diagnosis incomplete
+
+Owner supplied 3482.mp4 showing the visible 0.6.28 build. First battle source opens the БАЗА СПЕЦНАЗА forum topic and minimizes Mini App; after restoring Mini App, repeated source taps show a progress indicator but do not expose the chat. Scrolling continues normally. Do not call 0.6.27 or 0.6.28 fixes accepted. Prior controlled browser SDK/interception fixtures do not reproduce native Telegram sheet behavior.
+
+Read official Android LaunchActivity.openTopicRequest: when last ChatActivity already matches target dialog/topic, it calls scrollToMessageId directly; the other branch constructs/presents ChatActivity. This may leave the expanded Mini App over the target message. Hypothesis, not confirmed on owner's device. Asked owner to minimize with the top arrow after a failed tap and report whether the intended message is already visible underneath; answer pending. Need this evidence before selecting another navigation change. Telegram WebApp.close destroys/closes rather than providing a documented minimize operation; do not silently substitute closing/relaunching for a fix. No additional frontend/Worker release made in this investigation.
+
 ## 11.12.2026 — v0.6.28: Android main-frame Telegram navigation
 
 Owner rejected v0.6.27: repeat opens still fail and confirmed the displayed build is 0.6.27. Previous repeated-SDK-call browser tests were not evidence that the native Android problem was solved. Do not report that release as accepted.
