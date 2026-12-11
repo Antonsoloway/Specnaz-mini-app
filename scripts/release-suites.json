@@ -47,7 +47,8 @@
     "project-mayak2.test.js",
     "snapshot-startup-cache.test.cjs",
     "worker-protected-read-cost.test.mjs",
-    "auth-membership-retry.test.mjs"
+    "auth-membership-retry.test.mjs",
+    "telegram-message-links.test.mjs"
   ],
   "crm": [
     "admin-audit-v2.test.js",
