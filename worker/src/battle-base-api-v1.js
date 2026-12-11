@@ -1,6 +1,8 @@
 const DEFAULT_COMPETITION_INDEX_URL = 'https://specnaz-ai-telegram-gateway.soloway3852.workers.dev/api/internal/competition-index';
 const INDEX_CACHE_TTL_MS = 5 * 60 * 1000;
 const FORCE_REFRESH_COOLDOWN_MS = 5 * 60 * 1000;
+const MAX_STALE_INDEX_MS = 7 * 24 * 60 * 60 * 1000;
+const indexRefreshFailed = { standard:false, owner:false };
 const MAX_INDEX_BYTES = 20 * 1024 * 1024;
 
 const indexCaches = { standard:null, owner:null };
@@ -10,6 +12,7 @@ const lastForceRefreshAt = { standard:0, owner:0 };
 
 export function resetBattleBaseIndexCacheV1() {
   for (const scope of ['standard','owner']) {
+    indexRefreshFailed[scope] = false;
     indexCaches[scope] = null;
     indexCacheAts[scope] = 0;
     indexPending[scope] = null;
@@ -122,7 +125,7 @@ export function filterBattleBaseResults(index, query) {
   });
   return filtered;
 }
-async function fetchCompetitionIndex(env, force = false, fetchSource = fetch, authorization = '') {
+async function fetchCompetitionIndex(env, force = false, fetchSource = fetch, authorization = '', timeoutMs=25000) {
   const sessionAuthorization = String(authorization || '').trim();
   if (!/^Bearer\s+\S{20,}$/i.test(sessionAuthorization)) throw apiError(401, 'SESSION_MISSING', 'Требуется авторизация Telegram.');
   const source = String(env?.COMPETITION_INDEX_URL || DEFAULT_COMPETITION_INDEX_URL).trim();
@@ -132,8 +135,12 @@ async function fetchCompetitionIndex(env, force = false, fetchSource = fetch, au
   if (url.protocol !== 'https:') throw apiError(503, 'BATTLE_BASE_SOURCE_INVALID', 'Источник базы битв не настроен.');
   if (force) url.searchParams.set('refresh', '1');
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
+  let timer, timedOut=false;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => { timedOut=true;controller.abort();reject(apiError(504,'BATTLE_BASE_SOURCE_TIMEOUT','Источник базы битв не ответил вовремя.')); }, timeoutMs);
+  });
   try {
+    const task = (async () => {
     const response = await fetchSource(url.toString(), {
       method: 'GET',
       headers: { Authorization: sessionAuthorization, Accept: 'application/json' },
@@ -141,6 +148,7 @@ async function fetchCompetitionIndex(env, force = false, fetchSource = fetch, au
       redirect: 'manual',
       signal: controller.signal
     });
+    if ([401,403].includes(response.status)) throw apiError(response.status,'ADMIN_REQUIRED','Доступ к базе битв не подтверждён.');
     if (!response.ok) throw apiError(502, 'BATTLE_BASE_SOURCE_UNAVAILABLE', 'База битв временно недоступна.');
     const text = await response.text();
     if (!text || text.length > MAX_INDEX_BYTES) throw apiError(502, 'BATTLE_BASE_SOURCE_SIZE_INVALID', 'Не удалось загрузить индекс базы битв.');
@@ -151,7 +159,10 @@ async function fetchCompetitionIndex(env, force = false, fetchSource = fetch, au
       throw apiError(502, 'BATTLE_BASE_SOURCE_CONTRACT_INVALID', 'Формат базы битв не распознан.');
     }
     return payload;
+    })();
+    return await Promise.race([task, deadline]);
   } catch (error) {
+    if (timedOut) throw apiError(504,'BATTLE_BASE_SOURCE_TIMEOUT','Источник базы битв не ответил вовремя.');
     if (error?.status) throw error;
     throw apiError(502, 'BATTLE_BASE_SOURCE_FAILED', error?.name === 'AbortError'
       ? 'Источник базы битв не ответил вовремя.'
@@ -160,22 +171,32 @@ async function fetchCompetitionIndex(env, force = false, fetchSource = fetch, au
     clearTimeout(timer);
   }
 }
-async function loadCompetitionIndex(env, force = false, fetchSource = fetch, authorization = '', owner = false) {
+async function loadCompetitionIndex(env, force = false, fetchSource = fetch, authorization = '', owner = false, timeoutMs=25000) {
   const scope = owner ? 'owner' : 'standard';
   const now = Date.now();
   if (indexCaches[scope] && now - indexCacheAts[scope] < INDEX_CACHE_TTL_MS && !force) {
-    return { index:indexCaches[scope], ageMs:now-indexCacheAts[scope], memoryCache:true };
+    return { index:indexCaches[scope], ageMs:now-indexCacheAts[scope], memoryCache:true, stale:indexRefreshFailed[scope] };
   }
   if (force && indexCaches[scope] && now - lastForceRefreshAt[scope] < FORCE_REFRESH_COOLDOWN_MS) {
-    return { index:indexCaches[scope], ageMs:now-indexCacheAts[scope], memoryCache:true, refreshCooldown:true };
+    return { index:indexCaches[scope], ageMs:now-indexCacheAts[scope], memoryCache:true, refreshCooldown:true, stale:indexRefreshFailed[scope] };
   }
   if (indexPending[scope]) return indexPending[scope];
   if (force) lastForceRefreshAt[scope] = now;
   const task = (async () => {
-    const index = await fetchCompetitionIndex(env, force, fetchSource, authorization);
-    indexCaches[scope] = index;
-    indexCacheAts[scope] = Date.now();
-    return { index, ageMs:0, memoryCache:false };
+    try {
+      const index = await fetchCompetitionIndex(env, force, fetchSource, authorization, timeoutMs);
+      indexCaches[scope] = index;
+      indexCacheAts[scope] = Date.now();
+      indexRefreshFailed[scope] = false;
+      return { index, ageMs:0, memoryCache:false };
+    } catch (error) {
+      const generated = Date.parse(indexCaches[scope]?.generatedAt || '');
+      if (![401,403].includes(error?.status) && indexCaches[scope] && Number.isFinite(generated) && Date.now()-generated <= MAX_STALE_INDEX_MS && Date.now()-indexCacheAts[scope] <= MAX_STALE_INDEX_MS) {
+        indexRefreshFailed[scope] = true;
+        return { index:indexCaches[scope], ageMs:Date.now()-indexCacheAts[scope], memoryCache:true, stale:true };
+      }
+      throw error;
+    }
   })();
   indexPending[scope] = task;
   try { return await task; }
@@ -196,7 +217,7 @@ function corsHeaders(origin) {
 function json(body, status, headers) {
   return new Response(JSON.stringify(body), { status, headers });
 }
-export function createAdminBattleBaseApi({ authorizeAdmin, fetchSource = fetch } = {}) {
+export function createAdminBattleBaseApi({ authorizeAdmin, fetchSource = fetch, sourceTimeoutMs=25000 } = {}) {
   return async function handleAdminBattleBase(request, env) {
     const origin = String(env?.FRONTEND_ORIGIN || 'https://antonsoloway.github.io').replace(/\/$/, '');
     const requestOrigin = request.headers.get('Origin');
@@ -208,7 +229,7 @@ export function createAdminBattleBaseApi({ authorizeAdmin, fetchSource = fetch }
       if (typeof authorizeAdmin !== 'function') throw apiError(500, 'ADMIN_AUTH_NOT_CONFIGURED', 'Проверка прав администратора не настроена.');
       const admin = await authorizeAdmin(request, env);
       const query = validateBattleBaseQuery(new URL(request.url));
-      const loaded = await loadCompetitionIndex(env, query.refresh, fetchSource, request.headers.get('Authorization') || '', false);
+      const loaded = await loadCompetitionIndex(env, query.refresh, fetchSource, request.headers.get('Authorization') || '', false, sourceTimeoutMs);
       const all = filterBattleBaseResults(loaded.index, query);
       const results = all.slice(query.offset, query.offset + query.limit);
       const counts = loaded.index.counts || {};
@@ -223,7 +244,7 @@ export function createAdminBattleBaseApi({ authorizeAdmin, fetchSource = fetch }
         },
         counts,
         indexGeneratedAt: loaded.index.generatedAt || null,
-        indexStale: loaded.index.stale === true,
+        indexStale: loaded.stale === true || loaded.index.stale === true,
         indexAgeSeconds: Math.max(0, Math.floor((Date.now() - Date.parse(loaded.index.generatedAt || '')) / 1000)) || 0,
         memoryCache: loaded.memoryCache === true,
         refreshCooldown: loaded.refreshCooldown === true,
