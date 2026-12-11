@@ -112,3 +112,30 @@ test('all admins share the safe cached index and epic records never appear', asy
   assert.equal((await second.json()).results.length,1);
   assert.equal(fetches,1);
 });
+
+for(const stall of ['fetch','body'])test('battle index deadline bounds an abort-ignoring '+stall,async()=>{
+ resetBattleBaseIndexCacheV1();
+ const handler=createAdminBattleBaseApi({authorizeAdmin:async()=>({}),sourceTimeoutMs:15,fetchSource:async()=>stall==='fetch'?new Promise(()=>{}):({ok:true,status:200,text:()=>new Promise(()=>{})})});
+ const r=await handler(new Request('https://api.test/admin-battle-base',{headers:{Authorization:'Bearer '+'x'.repeat(64)}}),{});
+ assert.equal(r.status,504);assert.equal((await r.json()).error,'BATTLE_BASE_SOURCE_TIMEOUT');
+});
+test('expired memory index survives upstream failure but never bypasses a fresh denial',async t=>{
+ resetBattleBaseIndexCacheV1();let now=Date.now(),fetches=0,checks=0,denied=false;
+ t.mock.method(Date,'now',()=>now);
+ const h=createAdminBattleBaseApi({authorizeAdmin:async()=>{checks++;if(denied)throw Object.assign(new Error('ADMIN_REQUIRED'),{status:403,code:'ADMIN_REQUIRED'});return {};},fetchSource:async()=>{fetches++;return fetches===1?Response.json(sampleIndex()):new Response('offline',{status:503});}});
+ const req=()=>new Request('https://api.test/admin-battle-base',{headers:{Authorization:'Bearer '+'x'.repeat(64)}});
+ assert.equal((await h(req(),{})).status,200);now+=6*60*1000;
+ const stale=await(await h(req(),{})).json();assert.equal(stale.indexStale,true);assert.equal(stale.results.length,1);assert.equal(stale.results[0].resultClass,'standard');
+ denied=true;assert.equal((await h(req(),{})).status,403);assert.equal(fetches,2);assert.equal(checks,3);
+});
+test('gateway authorization failure never serves a stale index',async()=>{
+ resetBattleBaseIndexCacheV1();let calls=0;const h=createAdminBattleBaseApi({authorizeAdmin:async()=>({}),fetchSource:async()=>++calls===1?Response.json(sampleIndex()):new Response('denied',{status:403})});
+ const req=force=>new Request('https://api.test/admin-battle-base'+(force?'?refresh=1':''),{headers:{Authorization:'Bearer '+'x'.repeat(64)}});
+ assert.equal((await h(req(false),{})).status,200);assert.equal((await h(req(true),{})).status,403);
+});
+test('an index older than seven days cannot be a stale fallback',async t=>{
+ resetBattleBaseIndexCacheV1();let now=Date.now(),calls=0;t.mock.method(Date,'now',()=>now);
+ const h=createAdminBattleBaseApi({authorizeAdmin:async()=>({}),fetchSource:async()=>++calls===1?Response.json(sampleIndex()):new Response('offline',{status:503})});
+ const req=()=>new Request('https://api.test/admin-battle-base',{headers:{Authorization:'Bearer '+'x'.repeat(64)}});
+ assert.equal((await h(req(),{})).status,200);now+=8*24*60*60*1000;assert.equal((await h(req(),{})).status,502);
+});

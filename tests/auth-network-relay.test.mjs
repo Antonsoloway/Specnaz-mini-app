@@ -50,3 +50,12 @@ test('failure of both auth transports is bounded and has an unambiguous code',as
  await assert.rejects(fetch(primary+'/auth',{method:'POST'}),error=>error.code==='AUTH_NETWORK_UNAVAILABLE');
  assert.equal(calls,2);
 });
+
+test('battle-base cold reads may exceed the ordinary five-second budget',{timeout:10000},async()=>{
+ const fetch=transport(async()=>{await new Promise(r=>setTimeout(r,5500));return Response.json({ok:true});});
+ const r=await fetch(primary+'/admin-battle-base',{headers:{Authorization:'Bearer fixture'}});assert.equal(r.status,200);
+});
+test('battle-base transport failures never enter the GAS fallback',async()=>{
+ let calls=0;const fetch=transport(async()=>{calls++;throw new TypeError('offline');});
+ await assert.rejects(fetch(primary+'/admin-battle-base'));assert.equal(calls,1);
+});

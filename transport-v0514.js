@@ -16,6 +16,7 @@
   const DEFAULT_TIMEOUT_MS = 5000;
   const AUTH_TIMEOUT_MS = 12000;
   const ADMIN_DATA_TIMEOUT_MS = 20000;
+  const BATTLE_BASE_TIMEOUT_MS = 35000;
   const ADMIN_WRITE_TIMEOUT_MS = 60000;
   const PROTECTED_MEDIA_TIMEOUT_MS = 30000;
   const AUTH_RETRY_DELAY_MS = 350;
@@ -203,7 +204,7 @@
     try { pathname = new URL(urlString).pathname; } catch (_) {}
     const isTeamLive=pathname === '/team-live' || pathname === '/admin-team-live';
     if (gasMode) {
-      if (isTeamLive || pathname === '/admin-agent' || pathname === '/admin-data' || pathname === '/admin-write' || pathname === '/admin-team-photo') {
+      if (isTeamLive || pathname === '/admin-agent' || pathname === '/admin-data' || pathname === '/admin-write' || pathname === '/admin-team-photo' || pathname === '/admin-battle-base') {
         throw workerRequiredError();
       }
       return fallbackFor(urlString, init);
@@ -211,11 +212,14 @@
 
     const isAuth = pathname === '/auth';
     const isAdminData = pathname === '/admin-data';
+    const isBattleBase = pathname === '/admin-battle-base';
     const isAdminWrite = pathname === '/admin-write';
     const isProtectedMedia = pathname === '/project-mayak-media';
     const attempts = isAuth ? 2 : 1;
     const timeoutMs = isTeamLive ? 60000 : pathname === '/admin-agent' ? 120000 : isAuth
       ? AUTH_TIMEOUT_MS
+      : isBattleBase
+        ? BATTLE_BASE_TIMEOUT_MS
       : isAdminData
         ? ADMIN_DATA_TIMEOUT_MS
         : isAdminWrite
@@ -223,7 +227,7 @@
           : isProtectedMedia
             ? PROTECTED_MEDIA_TIMEOUT_MS
             : DEFAULT_TIMEOUT_MS;
-    const timeoutCode = isAuth ? 'AUTH_TIMEOUT' : 'WORKER_TIMEOUT';
+    const timeoutCode = isAuth ? 'AUTH_TIMEOUT' : isBattleBase ? 'BATTLE_BASE_TIMEOUT' : 'WORKER_TIMEOUT';
     let lastError = null;
     let relayAttempted = false;
 
@@ -255,7 +259,7 @@
       }
     }
 
-    if (isTeamLive || pathname === '/admin-agent' || isAdminData || isAdminWrite || pathname === '/admin-team-photo') {
+    if (isTeamLive || pathname === '/admin-agent' || isAdminData || isAdminWrite || pathname === '/admin-team-photo' || pathname === '/admin-battle-base') {
       throw lastError || workerRequiredError();
     }
     if (isAuth && relayAttempted && isTransientWorkerError(lastError)) {

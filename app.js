@@ -588,6 +588,7 @@ if (/^0\.6\./.test(BUILD)) {
     fetchProtectedMediaObjectUrl: protectedMediaObjectUrl,
     releaseProtectedMedia,
     isChatAdmin: () => authState?.role?.isChatAdmin === true,
+    adminBattleBaseScope: () => authState?.role?.isChatAdmin === true ? String(sessionToken || '') : '',
     requestAdminBattleBase: async params => {
       if (authState?.role?.isChatAdmin !== true || !sessionToken) throw new Error('ADMIN_REQUIRED');
       const query = params instanceof URLSearchParams ? params.toString() : new URLSearchParams(params || {}).toString();
@@ -603,6 +604,7 @@ if (/^0\.6\./.test(BUILD)) {
       if (!response.ok || !data?.ok) {
         const error = new Error(data?.message || 'База битв временно недоступна.');
         error.code = data?.error || 'BATTLE_BASE_REQUEST_FAILED';
+        error.status = response.status;
         throw error;
       }
       return data;

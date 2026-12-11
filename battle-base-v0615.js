@@ -2,6 +2,9 @@
   'use strict';
   const VERSION = '20261106-admin-battle-base1';
   const PAGE_SIZE = 20;
+  const views = new Map();
+  let viewScope = '';
+  const scope = () => String(window.RoyalAppV0600?.adminBattleBaseScope?.() || '');
   let active = false;
   let searchTimer = 0;
   let requestSequence = 0;
@@ -123,7 +126,7 @@
     const more = root?.querySelector('[data-battle-action="more"]');
     if (status) {
       if (loading) status.textContent = 'Ищем в базе битв…';
-      else if (lastError) status.textContent = lastError;
+      else if (lastError) status.textContent = lastError + (results.length ? ' Показаны последние загруженные результаты.' : '');
       else {
         const updated = lastMeta?.indexGeneratedAt ? formatDate(lastMeta.indexGeneratedAt) : 'неизвестно';
         status.textContent = 'Найдено: ' + formatNumber(total) + ' · Индекс обновлён: ' + updated +
@@ -142,11 +145,12 @@
   function renderResults() {
     const target = panel()?.querySelector('[data-battle-results]');
     if (!target) return;
-    if (lastError) {
+    if (lastError && !results.length) {
       target.innerHTML = '<div class="battle-base-empty"><strong>Не удалось загрузить базу</strong><p>' + esc(lastError) + '</p>' +
         '<button type="button" data-battle-action="refresh">Повторить</button></div>';
       return;
     }
+    if (!results.length && loading) {target.innerHTML='<div class="battle-base-empty">Загружаем базу битв…</div>';return;}
     if (!results.length) {
       target.innerHTML = '<div class="battle-base-empty">По заданным условиям битвы не найдены.</div>';
       return;
@@ -159,16 +163,21 @@
     const force = options.force === true;
     if (!reset && loading) return;
     const sequence = ++requestSequence;
-    if (reset) {
-      results = [];
-      total = 0;
-      hasMore = false;
-      lastError = '';
-      renderResults();
-    }
-    loading = true;
-    updateStatus();
+    const currentScope = scope();
+    if (viewScope !== currentScope) { views.clear();viewScope=currentScope;results=[];lastMeta=null; }
     const params = collectFilters();
+    const key = params.toString();
+    if (reset) {
+      const cached = currentScope ? views.get(key) : null;
+      results = cached?.results || [];
+      total = cached?.total || 0;
+      hasMore = cached?.hasMore || false;
+      lastMeta = cached?.meta || null;
+    }
+    lastError = '';
+    loading = true;
+    renderResults();
+    updateStatus();
     params.set('offset', String(reset ? 0 : results.length));
     if (force) params.set('refresh', '1');
     try {
@@ -176,15 +185,24 @@
       if (typeof app?.requestAdminBattleBase !== 'function') throw new Error('Сервис базы битв ещё не загружен.');
       const data = await app.requestAdminBattleBase(params);
       if (sequence !== requestSequence || !active) return;
+      if (scope() !== currentScope) { views.clear();results=[];lastMeta=null;lastError="Сессия изменилась. Откройте раздел заново.";return; }
       results = reset ? (data.results || []) : results.concat(data.results || []);
       total = Number(data.pagination?.total || 0);
       hasMore = data.pagination?.hasMore === true;
       lastMeta = data;
       lastError = '';
+      if (currentScope) {
+        if (views.size >= 20 && !views.has(key)) views.delete(views.keys().next().value);
+        views.set(key,{results:[...results],total,hasMore,meta:data});
+      }
     } catch (error) {
       if (sequence !== requestSequence || !active) return;
-      lastError = String(error?.message || 'База битв временно недоступна.');
-      if (error?.code === 'ADMIN_REQUIRED') lastError = 'Раздел доступен только администраторам.';
+      if (scope() !== currentScope) { views.clear();results=[];lastMeta=null;lastError="Сессия изменилась. Откройте раздел заново.";return; }
+      lastError = 'Не удалось обновить базу. Попробуйте ещё раз.';
+      if ([401,403].includes(error?.status) || ['ADMIN_REQUIRED','NOT_IN_CHAT','ROLE_CHANGED','SESSION_MISSING'].includes(error?.code)) {
+        views.clear();results=[];total=0;hasMore=false;lastMeta=null;
+        lastError = 'Доступ к базе битв не подтверждён. Откройте приложение заново.';
+      }
     } finally {
       if (sequence === requestSequence && active) {
         loading = false;
@@ -217,7 +235,7 @@
   function render() {
     const app = window.RoyalAppV0600;
     if (typeof app?.isChatAdmin !== 'function' || app.isChatAdmin() !== true) {
-      active = false;
+      active = false;views.clear();results=[];lastMeta=null;requestSequence++;
       const target = panel();
       if (target) target.innerHTML = '<h2>Доступ закрыт</h2><p>Раздел «База битв» доступен только администраторам чата.</p>';
       return;
