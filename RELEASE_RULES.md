@@ -358,3 +358,8 @@ Small list awards share the longest existing capsule size, currently 112x36px. M
 ### Own awards and award editing (10.12.2026)
 
 Home/My Profile awards use the unique verified raw Telegram ID and the existing authorized snapshot, with no private-data or additional network fetch for display. Project awards open their corresponding projects; keep rank and team actions independent. Pin raw team/game metadata before visual emblem decoration instead of reconstructing identity from decorated text. The award editor must support compatible patch releases and both project codes, reuse authenticated journaled server writes, and update saved client awards only on server confirmation. Test Home and My Profile navigation, actual admin controls, grant/revoke and denied saves for member/admin layouts. Scope browser targets to the active panel or exact own card; await the dedicated participant profile before editing.
+
+
+### Transient membership checks (11.12.2026)
+
+A temporary Bot API transport/upstream failure is unavailable verification, never permission to open the app and never an authoritative membership denial. Retry only within a bounded live budget, including response-body deadlines and abort-ignoring transports. Respect definitive status changes and permanent failures without retry storms; never reuse a completed positive member/admin verdict across external requests. Frontend retry is limited to retryable MEMBERSHIP_UNAVAILABLE; keep Telegram signature validation, CRM eligibility and fresh live checks mandatory. Verify recovery, persistent failure, exit/demotion, permanent errors and unchanged protected-read costs.

@@ -1,3 +1,15 @@
+## 11.12.2026 — v0.6.25 / Worker 1.45 PUBLISHED: resilient membership verification
+
+Owner reported MEMBERSHIP_UNAVAILABLE on a second phone and confirmed both phones use the same Telegram account. Existing code allowed a single 2.5-second Telegram probe; frontend transport retried network exceptions but returned this HTTP503 directly to the fatal screen. The exact upstream error of the phone incident was not captured, so retry hardening is not proof of that specific Bot API failure category.
+
+Worker now performs at most two live probes for transient network/timeout/upstream/malformed/short-rate-limit failures, with an actual deadline around fetch AND body reading. Definitive member/left/kicked/restricted/admin decisions and permanent errors do not retry. Only pending probes coalesce; no completed permission verdict is cached. The client retries only retryable MEMBERSHIP_UNAVAILABLE once; invalid signatures, membership denials and permanent failures remain closed. Existing CRM, Telegram signature and live admin/member checks remain mandatory.
+
+Owner explicitly confirmed achievements save correctly and narrowed scope to login. Award-save integration drafts were excluded: admin-achievements-v061.js, admin-write-v0600-v3.js and version-v0614.js are byte-identical to the prior release. No award was assigned or removed. The earlier combined candidate ae6f543 was not merged or deployed.
+
+PR #125 merged 8138beb2b6a38b073afc5e539b0f60d8eb7b8bd3. Pages run 48760824756 completed SUCCESS: gate, complete browser regressions, publish. 389 app contracts PASS on executor and PC; actual full-app startup browser fixture recovers after temporary membership503 and verifies normal/primary-offline startup. Workerd protected-read and existing isolation regressions PASS. Public HTTP comparison matches all five changed frontend files. Active app-v0625 / changelog-v0625; cached startup and all award/profile/team UI preserved.
+
+Wrangler deploy exit0; Worker 1.45.0, version aa69b3ae-2c08-40e0-9b70-dc9fca9608f2. Cloudflare deployment5295c3da-5b63-463a-ba9c-7569dc15c9e8 confirmed 100% rollout at 13:12:53 MSK. No bindings, migrations, secrets, quotas or account-plan changes. Direct relay health read from executor returned HTTP403; do not claim real signed-phone acceptance or live health readback from that attempt. User has been asked to reopen the second phone and report the result; acceptance remains pending.
+
 ## 10.12.2026 — v0.6.24 PUBLISHED: own awards and admin award management
 
 Owner requested awards on Home and My Profile, corresponding achievement/team links, and restoration of manual MAYAK/MAYAK2 grant/revoke controls. Own project awards now derive from the unique participant matched to the verified raw Telegram ID in the existing public snapshot. Both badges use the shared 112x36 capsule styles and open their projects; existing rank badge opens its directory. Home and My Profile team links pin raw team/game metadata before emblem decoration and preserve canonical game/name resolution. No extra backend reads for displaying own awards.
