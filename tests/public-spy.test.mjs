@@ -74,7 +74,7 @@ test('shared Sosiska view preserves public-only history, deltas, roster and date
 });
 test('Sosiska view analysis uses a separate public job namespace and checks every report team',async()=>{
  const {f,api,env}=apiFixture();await f.service.perform({operation:'watch',game:'rm',teamId:'123'});let calls=0;
- env.SOSISKA_ANALYSIS={idFromName:n=>{assert.equal(n,'spy-analysis-rm-v1');return n;},get:()=>({fetch:async(_u,o)=>{calls++;assert.equal(o.headers['X-Sosiska-Public-Game'],'rm');return Response.json({ok:true,data:{available:true,teams:[{teamId:'999'}]}});}})};
+ env.SOSISKA_ANALYSIS={idFromName:n=>{assert.equal(n,'spy-analysis-rm-v2');return n;},get:()=>({fetch:async(_u,o)=>{calls++;assert.equal(o.headers['X-Sosiska-Public-Game'],'rm');return Response.json({ok:true,data:{available:true,teams:[{teamId:'999'}]}});}})};
  const r=await api(request('/spy?view=sosiska&game=rm&teamId=123&operation=analysisStatus','member'),env);assert.equal(calls,1);assert.equal(r.status,404);
 });
 test('public AI jobs survive restart and read only public snapshots with RK metric meaning',async()=>{
@@ -89,4 +89,16 @@ test('public AI jobs survive restart and read only public snapshots with RK metr
  job=new SosiskaAnalysisJobs(ctx,env,forbidden,ai);
  for(let i=0;i<12;i++){await job.alarm();const s=await job.jobs.status(started.data.jobId);if(s.state==='done')break;assert.notEqual(s.state,'failed');}
  const done=await job.jobs.status(started.data.jobId);assert.equal(done.state,'done');assert.equal(done.teams[0].count,1);assert.ok(reads>0&&analyses>0);assert.deepEqual(f.map.get('rk:watches:v1'),{123:{private:true}});
+});
+test('publishing later exposes the entire existing Sosiska archive, preserving original times and privacy',async()=>{
+ const {createSharedHistoryReader}=await import('../worker/src/public-spy-shared-history.js');let requests=0;
+ const originals=[2,1].map(n=>({sequence:n,snapshot:{teamId:'123',capturedAt:'2026-12-12T0'+(4+n)+':00:00.000Z',raw:raw('123','Shared')},changes:{baseline:n===1,joined:[],left:[],members:[]}}));const before=structuredClone(originals);
+ const reader=createSharedHistoryReader({RM_AGENT_API_KEY:'m'.repeat(40)},async(u,o)=>{requests++;assert.match(u,/\/v1\/monitor$/);const b=JSON.parse(o.body);assert.equal(b.operation,'history');assert.equal(b.teamId,'123');const rows=originals.filter(r=>b.before===undefined||r.sequence<b.before).slice(0,b.limit);return Response.json({ok:true,data:{records:rows,nextBefore:rows.at(-1)?.sequence>1?rows.at(-1).sequence:null}});});
+ const f=fixture();const service=createPublicSpyStore({storage:f.storage,readTeam:async(g,id)=>publicTeam(raw(id),g,id),readArchive:reader,now:()=>Date.parse('2026-12-12T11:00:00Z')});
+ await assert.rejects(service.perform({operation:'viewHistory',game:'rm',teamId:'123'}),/SPY_NOT_PUBLISHED/);assert.equal(requests,0);
+ await service.perform({operation:'watch',game:'rm',teamId:'123'});const h=await service.perform({operation:'viewHistory',game:'rm',teamId:'123'});assert.equal(h.watch.archiveSource,'sosiska');assert.equal(h.records.length,2);assert.equal(h.records.at(-1).snapshot.capturedAt,'2026-12-12T05:00:00.000Z');assert.equal(h.records.at(-1).changes.baseline,true);assert.doesNotMatch(JSON.stringify(h),/HelpCount|ownerSecret|Tournament|token/);
+ const acc=(await import('../worker/src/sosiska-period.js')).createPeriodAccumulator('123');h.records.forEach(r=>acc.add(r));assert.equal(acc.result().from,'2026-12-12T05:00:00.000Z');assert.equal(acc.result().complete,true);
+ const empty=await service.perform({operation:'history',game:'rm',teamId:'123',before:1});assert.equal(empty.watch.archiveSource,'sosiska');assert.equal(empty.records.length,0,'never fall back to the later public-only archive');
+ await assert.rejects(service.perform({operation:'viewHistory',game:'rm',teamId:'123',archiveSource:'public'}),/SPY_HISTORY_SOURCE_CHANGED/);
+ assert.deepEqual(originals,before);assert.equal(f.map.get('spy:meta:rm:123').head,1,'legacy public snapshots preserved');await service.perform({operation:'unwatch',game:'rm',teamId:'123'});await assert.rejects(service.perform({operation:'history',game:'rm',teamId:'123'}),/SPY_NOT_PUBLISHED/);
 });

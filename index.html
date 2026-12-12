@@ -11,10 +11,10 @@
   <script>
     (() => {
       const current = new URL(window.location.href);
-      const target = new URL('app-v0632.html', current.href);
+      const target = new URL('app-v0633.html', current.href);
       target.search = current.search;
       target.searchParams.set('from', 'root');
-      target.searchParams.set('releaseBuild', '20261212-spy4');
+      target.searchParams.set('releaseBuild', '20261212-spy5');
       target.searchParams.set('cb', String(Date.now()));
       target.hash = current.hash;
       window.location.replace(target.toString());
