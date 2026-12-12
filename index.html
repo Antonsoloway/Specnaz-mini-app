@@ -14,7 +14,7 @@
       const target = new URL('app-v0630.html', current.href);
       target.search = current.search;
       target.searchParams.set('from', 'root');
-      target.searchParams.set('releaseBuild', '20261212-spy1');
+      target.searchParams.set('releaseBuild', '20261212-spy2');
       target.searchParams.set('cb', String(Date.now()));
       target.hash = current.hash;
       window.location.replace(target.toString());

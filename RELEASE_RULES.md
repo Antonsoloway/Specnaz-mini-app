@@ -383,3 +383,9 @@ For supported Android private-post links only, v0.6.29 selects native openmessag
 ## Runtime connectivity acceptance (2026-12-11)
 
 Preserve live RM_NETWORK_ENABLED and RK_NETWORK_ENABLED settings when releasing isolated game Workers; do not overwrite operational settings from a stale staged default. Changes to a network flag require before/after binding inventory and rollback evidence. Public health200 or an upstream401 proves reachability only; it does not prove authenticated game reads. Home «Нет связи» can mean a failed status request. Record separately configuration restoration, authenticated game acceptance, protected Mini App delivery, and archive/index reads. Never declare both agents/base restored from a single configuration or mock test.
+
+## Verified-member battle archive and opt-in Spy (2026-12-12)
+
+Owner explicitly superseded admin-only visibility/access for the ordinary battle archive: use `/battle-base` and dedicated `/verify-battle-session` with fresh Telegram membership and CRM eligibility. Keep `/verify-admin-session` and all other admin routes strict; do not publish owner/epic records. Preserve the 35-second archive budget, session/filter-scoped memory cache and denied-access purging.
+
+Public Spy observations are explicit admin opt-in, independently scheduled per game/team in a separate named DO instance. Never read or publish private-watch history or change private schedules when publishing. Use allowlist game-data projection only. Every public request needs current app access; every write needs current admin + CRM access, without a completed positive auth cache across requests. Disabling publication immediately denies history/download and invalidates in-progress download pagination. Member UI has view/download only. Keep full app browser checks, real workerd/SQLite isolation/permissions tests and fixture-vs-live acceptance distinctions.

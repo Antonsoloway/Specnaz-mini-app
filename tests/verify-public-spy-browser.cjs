@@ -51,7 +51,7 @@ const root=path.resolve(__dirname,'..');
   assert.equal(await page.locator('[data-sosiska-open]').count(),0);
   await page.locator('[data-page="battle-base"]').click();await page.waitForSelector('[data-battle-query]');
   await page.evaluate(()=>renderPage('home'));await page.locator('[data-page="spy"]').click();await page.waitForSelector('[data-spy-team]');
-  assert.equal(await page.locator('[data-spy-control]').count(),0);await page.locator('[data-spy-team]').click();await page.waitForSelector('.spy-snapshots summary');
+  assert.equal(await page.locator('[data-spy-control]').count(),0);assert.equal(await page.locator('[data-spy-game]').first().evaluate(e=>getComputedStyle(e).color),'rgb(237, 246, 255)');await page.locator('[data-spy-team]').click();await page.waitForSelector('.spy-snapshots summary');
   await page.locator('.spy-snapshots summary').click();assert.match(await page.locator('.spy-table').textContent(),/Player <safe>/);assert.equal(await page.locator('.spy-table script').count(),0);
   const download=page.waitForEvent('download');await page.locator('[data-spy-action="download"]').click();assert.match((await download).suggestedFilename(),/spy-rm-123.json/);
   published=false;await page.locator('[data-spy-action="list"]').click();await page.waitForFunction(()=>document.querySelector('.spy-screen').textContent.includes('пока не включены'));
