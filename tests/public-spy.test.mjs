@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createPublicSpyStore,publicTeam,readPublicTeam} from '../worker/src/public-spy.js';
+import {createPublicSpyApi} from '../worker/src/public-spy-api.js';
+const raw=(id='123',name='Team')=>({Status:0,TeamId:id,TeamName:name,ownerSecret:'never',Members:[{UserId:'9',Name:'Player',Level:100,Crown:8,Cup:7,HelpCount:999,token:'private'}],Tournament:{secret:true}});
+function fixture(){let time=1_800_000_000_000,alarm=null,reads=0;const map=new Map([['rk:watches:v1',{123:{private:true}}]]);const storage={get:async k=>map.get(k),put:async(k,v)=>map.set(k,structuredClone(v))};
+ const service=createPublicSpyStore({storage,readTeam:async(g,id)=>{reads++;return publicTeam(raw(id),g,id);},now:()=>time,setAlarm:async t=>alarm=t,deleteAlarm:async()=>alarm=null});
+ return {map,storage,service,get reads(){return reads;},get alarm(){return alarm;},advance:ms=>time+=ms};}
+test('public watches are opt-in, independent for RM/RK and separate from private history',async()=>{
+ const f=fixture();assert.deepEqual(await f.service.perform({operation:'list'}),{watches:[]});
+ await f.service.perform({operation:'watch',game:'rm',teamId:'123'});await f.service.perform({operation:'watch',game:'rk',teamId:'123',intervalMinutes:1});
+ const list=await f.service.perform({operation:'list'});assert.equal(list.watches.length,2);assert.equal(list.watches.find(w=>w.game==='rm').intervalMinutes,60);
+ assert.deepEqual(f.map.get('rk:watches:v1'),{123:{private:true}});assert.equal(f.reads,2);
+ const history=await f.service.perform({operation:'history',game:'rm',teamId:'123'});assert.equal(history.records.length,1);assert.equal(history.records[0].team.members[0].score,8);assert.doesNotMatch(JSON.stringify(history),/HelpCount|ownerSecret|Tournament|private|token/);
+ const rk=await f.service.perform({operation:'history',game:'rk',teamId:'123'});assert.equal(rk.records[0].team.members[0].score,7);
+});
+test('interval validation, alarms, cold-start data, pagination and disabling publication',async()=>{
+ const f=fixture();for(const n of [0,-1,1.5,10081])await assert.rejects(f.service.perform({operation:'watch',game:'rk',teamId:'123',intervalMinutes:n}),/SPY_INTERVAL/);
+ await f.service.perform({operation:'watch',game:'rk',teamId:'123',intervalMinutes:1});const before=f.alarm;f.advance(60000);await f.service.alarm();assert.ok(f.alarm>before);
+ const h=await f.service.perform({operation:'history',game:'rk',teamId:'123',limit:1});assert.equal(h.records[0].sequence,2);assert.equal(h.nextBefore,2);
+ const p=await f.service.perform({operation:'history',game:'rk',teamId:'123',before:h.nextBefore,limit:1});assert.equal(p.records[0].sequence,1);assert.equal(p.nextBefore,null);
+ await f.service.perform({operation:'unwatch',game:'rk',teamId:'123'});assert.equal(f.alarm,null);assert.deepEqual((await f.service.perform({operation:'list'})).watches,[]);
+ await assert.rejects(f.service.perform({operation:'history',game:'rk',teamId:'123'}),/SPY_NOT_PUBLISHED/);
+ await f.service.perform({operation:'watch',game:'rk',teamId:'123',intervalMinutes:60});await assert.rejects(f.service.perform({operation:'history',game:'rk',teamId:'123',publication:h.watch.publication}),/SPY_NOT_PUBLISHED/);
+});
+test('a failed game read does not fabricate a snapshot and is retried by the alarm',async()=>{
+ const map=new Map();let fail=true,time=1_800_000_000_000;const f=createPublicSpyStore({storage:{get:async k=>map.get(k),put:async(k,v)=>map.set(k,structuredClone(v))},readTeam:async(g,id)=>{if(fail)throw Error('secret upstream error');return publicTeam(raw(id),g,id);},now:()=>time});
+ const r=await f.perform({operation:'watch',game:'rm',teamId:'123',intervalMinutes:1});assert.equal(r.watch.lastSuccessAt,null);assert.equal(r.watch.lastError,'Снимок пока недоступен');assert.equal((await f.perform({operation:'history',game:'rm',teamId:'123'})).records.length,0);
+ fail=false;time+=60000;await f.alarm();assert.equal((await f.perform({operation:'history',game:'rm',teamId:'123'})).records.length,1);
+});
+function apiFixture(){const f=fixture();const deny=()=>{throw Object.assign(Error('DENIED'),{code:'DENIED',status:403});};let members=0,admins=0;
+ const api=createPublicSpyApi({member:async r=>{members++;if(r.headers.get('Authorization')!=='Bearer member')deny();},admin:async r=>{admins++;if(r.headers.get('Authorization')!=='Bearer admin')deny();}});
+ const env={SOSISKA_RK_MONITOR:{
+  idFromName:x=>{assert.equal(x,'spy-public-v1');return x;},
+  get:()=>({fetch:async(input,init)=>{
+   try{const req=new Request(input,init);return Response.json({ok:true,data:await f.service.perform(await req.json())});}
+   catch(e){return Response.json({ok:false,error:e.code},{status:e.status||502});}
+  }})
+ }};
+ return {f,api,env,get members(){return members;},get admins(){return admins;}};}
+const request=(path,token,body)=>new Request('https://app.test'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+test('members can read only published histories; administration and forged direct calls are denied',async()=>{
+ const {f,api,env}=apiFixture();let r=await api(request('/spy','outsider'),env);assert.equal(r.status,403);
+ r=await api(request('/admin-spy','member',{operation:'watch',game:'rm',teamId:'123'}),env);assert.equal(r.status,403);assert.equal(f.reads,0);
+ r=await api(request('/spy','member',{operation:'watch',game:'rm',teamId:'123'}),env);assert.equal(r.status,405);
+ r=await api(request('/spy?game=rm&teamId=123','member'),env);assert.equal(r.status,404);
+ r=await api(request('/admin-spy','admin',{operation:'watch',game:'rm',teamId:'123'}),env);assert.equal(r.status,200);
+ r=await api(request('/spy?game=rm&teamId=123','member'),env);assert.equal(r.status,200);assert.equal((await r.json()).data.records.length,1);
+ r=await api(request('/admin-spy','admin',{operation:'capture',game:'rm',teamId:'123'}),env);assert.equal(r.status,400);
+ r=await api(new Request('https://app.test/spy',{headers:{Authorization:'Bearer member',Origin:'https://evil.test'}}),env);assert.equal(r.status,403);
+});
+test('download traverses all pages and publication is rechecked before streaming',async()=>{
+ const {f,api,env}=apiFixture();await f.service.perform({operation:'watch',game:'rm',teamId:'123',intervalMinutes:1});
+ for(let i=0;i<22;i++){f.advance(60000);await f.service.alarm();}
+ const r=await api(request('/spy?game=rm&teamId=123&download=1','member'),env);assert.equal(r.status,200);assert.match(r.headers.get('Content-Disposition'),/attachment/);assert.equal((await r.json()).records.length,23);
+ const revoked=await api(request('/spy?game=rm&teamId=123&download=1','member'),env);await f.service.perform({operation:'unwatch',game:'rm',teamId:'123'});await assert.rejects(revoked.json());
+});

@@ -25,13 +25,13 @@ if(u.hostname.includes('workers.dev')||u.hostname==='royal-crm-api-relay.pages.d
  if(u.pathname==='/snapshot')data={ok:true,snapshot:{participants:[{telegramId:'123456',name:'Fixture',achievements:['mayak2'],memberships:[]}],teams:[],specnazHistory:{sections:[]}}};
  if(u.pathname==='/participant-role'){data={ok:true,isChatAdmin:admin&&!revoked};if(transient){status=503;data={ok:false};}}
  if(u.pathname==='/admin-data'){data={ok:true,permissions:{isAdmin:true,canEdit:true},adminData:{participants:[],teams:[],journal:{rows:[]}}};if(transient){status=503;data={ok:false};}}
- if(u.pathname==='/admin-battle-base')data={ok:true,results:[],pagination:{total:0,hasMore:false}};
+ if(u.pathname==='/battle-base')data={ok:true,results:[],pagination:{total:0,hasMore:false}};
  if(u.pathname==='/admin-agent')data={ok:true,watches:[],folders:[],agents:[]};
  return route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
 }
 return route.fulfill({status:200,contentType:'application/javascript',body:''});
 });
-const start=Date.now();await page.goto('https://fixture.test/app-v0621.html');
+const start=Date.now();await page.goto('https://fixture.test/app-v0630.html');
 if(scenario==='denied'){await page.waitForSelector('.gate-screen');assert.equal(await page.locator('[data-sosiska-open]').count(),0);}
 else{
  await page.waitForFunction(()=>document.getElementById('royalStartup').hidden,{},{timeout:15000});
@@ -43,7 +43,7 @@ else{
   await page.locator('[data-page="battle-base"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-battle-query]'));
   await page.waitForFunction(()=>!document.getElementById('panel').textContent.includes('Загружаем результаты'));
-  assert.ok(calls.includes('/admin-battle-base'));
+  assert.ok(calls.includes('/battle-base'));
   for(const game of ['rm','rk']){
    await page.evaluate(()=>renderPage('home'));
    await page.locator('[data-sosiska-open="'+game+'"]').click();
@@ -55,7 +55,7 @@ else{
   transient=false;revoked=true;await page.evaluate(()=>window.RoyalAdminEligibilityV0600.check(true));
   assert.equal(await page.locator('[data-sosiska-open]').count(),0,'revoked rights remove both agents');
   assert.equal(await page.locator('[data-admin-mode]').count(),0);
-  assert.equal(await page.locator('[data-admin-only="battle-base"]').isHidden(),true);
+  assert.equal(await page.locator('[data-page="battle-base"]').isVisible(),true);
  }else{assert.equal(await page.locator('[data-sosiska-open]').count(),0);assert.equal(await page.locator('[data-admin-mode]').count(),0);}
 }
 assert.deepEqual(errors,[],scenario);console.log(scenario+' '+(Date.now()-start)+'ms PASS');await page.close();
