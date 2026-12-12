@@ -62,3 +62,31 @@ test('due public teams beyond one bounded batch resume without an extra minute d
  f.advance(1000);await f.service.alarm();assert.equal(f.reads,12);
  for(let n=1;n<=6;n++)assert.equal((await f.service.perform({operation:'history',game:'rm',teamId:String(n)})).records.length,2);
 });
+test('shared Sosiska view preserves public-only history, deltas, roster and date-range export',async()=>{
+ const {f,api,env}=apiFixture();await f.service.perform({operation:'watch',game:'rm',teamId:'123',intervalMinutes:1});f.advance(60000);await f.service.alarm();
+ const base='/spy?view=sosiska&game=rm&teamId=123&operation=';
+ const h=await (await api(request(base+'history','member'),env)).json();assert.equal(h.data.records.length,2);assert.equal(h.data.records[0].snapshot.raw.Members[0].Name,'Player');assert.equal(h.data.records[1].changes.baseline,true);assert.doesNotMatch(JSON.stringify(h),/HelpCount|ownerSecret|Tournament|token/);
+ const {createPeriodAccumulator}=await import('../worker/src/sosiska-period.js');const acc=createPeriodAccumulator('123');h.data.records.forEach(r=>acc.add(r));assert.equal(acc.result().complete,true);assert.equal(acc.result().players.length,1);
+ const team=await (await api(request(base+'team','member'),env)).json();assert.equal(team.data.TeamId,'123');
+ assert.equal((await api(request(base+'watch','member'),env)).status,405);assert.equal((await api(request(base+'profile&userId=888','member'),env)).status,404);
+ const x=await (await api(request(base+'prepareExport&from=2000-01-01T00:00:00.000Z&to=2099-01-01T00:00:00.000Z','member'),env)).json();assert.equal(x.data.requiresOwnerSession,true);const file=await (await api(request(new URL(x.data.url).pathname+new URL(x.data.url).search,'member'),env)).json();assert.equal(file.records.length,2);assert.equal(file.records[1].snapshot.teamId,'123');
+ await f.service.perform({operation:'unwatch',game:'rm',teamId:'123'});assert.equal((await api(request(base+'team','member'),env)).status,404);
+});
+test('Sosiska view analysis uses a separate public job namespace and checks every report team',async()=>{
+ const {f,api,env}=apiFixture();await f.service.perform({operation:'watch',game:'rm',teamId:'123'});let calls=0;
+ env.SOSISKA_ANALYSIS={idFromName:n=>{assert.equal(n,'spy-analysis-rm-v1');return n;},get:()=>({fetch:async(_u,o)=>{calls++;assert.equal(o.headers['X-Sosiska-Public-Game'],'rm');return Response.json({ok:true,data:{available:true,teams:[{teamId:'999'}]}});}})};
+ const r=await api(request('/spy?view=sosiska&game=rm&teamId=123&operation=analysisStatus','member'),env);assert.equal(calls,1);assert.equal(r.status,404);
+});
+test('public AI jobs survive restart and read only public snapshots with RK metric meaning',async()=>{
+ const {SosiskaAnalysisJobs}=await import('../worker/src/sosiska-analysis-jobs.js');
+ const f=fixture();await f.service.perform({operation:'watch',game:'rk',teamId:'123'});const jobsMap=new Map();let reads=0,analyses=0;
+ const ctx={storage:{get:async k=>jobsMap.get(k),put:async(k,v)=>jobsMap.set(k,structuredClone(v)),setAlarm:async()=>{},deleteAlarm:async()=>{}}};
+ const env={SOSISKA_GROQ_KEY:'fixture',SOSISKA_RK_MONITOR:{idFromName:n=>{assert.equal(n,'spy-public-v1');return n;},get:()=>({fetch:async(_u,o)=>{const b=JSON.parse(o.body);assert.equal(b.publicSpy,true);assert.equal(b.game,'rk');assert.equal(b.operation,'viewHistory');reads++;return Response.json({ok:true,data:await f.service.perform(b)});}})}};
+ const ai=async a=>{analyses++;assert.equal(a.ownerMetrics,false);assert.match(a.task,/Royal Kingdom/);assert.doesNotMatch(JSON.stringify(a.input),/HelpCount|ownerSecret|token/);return {text:'Fixture report',model:'fixture'};};
+ const forbidden=async()=>{throw Error('Private agent must not be called');};let job=new SosiskaAnalysisJobs(ctx,env,forbidden,ai);
+ const req=b=>new Request('https://internal',{method:'POST',headers:{'X-Sosiska-Public-Game':'rk'},body:JSON.stringify(b)});
+ const started=await (await job.fetch(req({operation:'start',teamId:'123'}))).json();assert.equal(started.ok,true);
+ job=new SosiskaAnalysisJobs(ctx,env,forbidden,ai);
+ for(let i=0;i<12;i++){await job.alarm();const s=await job.jobs.status(started.data.jobId);if(s.state==='done')break;assert.notEqual(s.state,'failed');}
+ const done=await job.jobs.status(started.data.jobId);assert.equal(done.state,'done');assert.equal(done.teams[0].count,1);assert.ok(reads>0&&analyses>0);assert.deepEqual(f.map.get('rk:watches:v1'),{123:{private:true}});
+});

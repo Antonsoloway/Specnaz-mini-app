@@ -2,11 +2,14 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 (async()=>{
+ const {spyViewRecord}=await import('../worker/src/public-spy-view.js');
  const browser=await chromium.launch({headless:true,executablePath:process.env.ROYAL_CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  try{for(const width of [320,390,768]){
   const page=await browser.newPage({viewport:{width,height:1000}}),errors=[];let published=true,role='member',privateMutations=0;const publicOps=[];
   const watch={game:'rm',teamId:'123',teamName:'Public <Team>',intervalMinutes:60,lastSuccessAt:'2026-12-12T09:00:00Z',publication:1};
   const record={sequence:1,game:'rm',teamId:'123',capturedAt:watch.lastSuccessAt,team:{name:watch.teamName,members:[{id:'9',name:'Player <safe>',level:100,score:8}]}};
+  const snapshots=[1,2,3].map(n=>({sequence:n,game:'rm',teamId:'123',capturedAt:'2026-12-12T'+String(8+n).padStart(2,'0')+':00:00.000Z',team:{id:'123',name:watch.teamName,game:'rm',members:[{id:'9',name:'Player <safe>',level:100+n*5,score:8+n*2},...(n===1?[{id:'11',name:'Departed',level:50,score:1}]:[]),...(n===3?[{id:'10',name:'Newcomer',level:40,score:2}]:[])]}}));
+  const viewRecords=snapshots.map((r,i)=>spyViewRecord(r,snapshots[i-1])).reverse();
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture-only',initDataUnsafe:{user:{id:123456,first_name:'Fixture',allows_write_to_pm:true}},ready(){},expand(){},onEvent(){},offEvent(){},CloudStorage:{getItem(k,cb){cb(null,null)},setItem(k,v,cb){cb(null,true)}}}}});
   await page.route('**/*',async route=>{
@@ -28,9 +31,14 @@ const root=path.resolve(__dirname,'..');
      }
     }
     if(u.pathname==='/spy'){
+     const op=u.searchParams.get('operation'),g=u.searchParams.get('game');
      if(!published&&u.searchParams.has('teamId')){status=404;d={ok:false};}
-     else d={ok:true,data:u.searchParams.has('teamId')?{watch,records:[record],nextBefore:null}:{watches:published?[watch]:[]}};
-     if(u.searchParams.get('download')==='1')d={game:'rm',teamId:'123',records:[record]};
+     else if(op==='team')d={ok:true,data:viewRecords[0].snapshot.raw};
+     else if(op==='history')d={ok:true,data:{watch,records:viewRecords,nextBefore:null}};
+     else if(op==='analysisStatus')d={ok:true,data:{available:false}};
+     else if(op==='profile')d={ok:true,data:{userId:u.searchParams.get('userId'),name:'Player <safe>',level:115,crown:14,teamId:'123',teamName:watch.teamName,stats:{},fetchedAt:watch.lastSuccessAt}};
+     else if(op==='prepareExport')d=u.searchParams.get('download')==='1'?{records:viewRecords}:{ok:true,data:{url:u.href+'&download=1',fileName:'spy-'+g+'-123.json',requiresOwnerSession:true}};
+     else d={ok:true,data:{watches:published?[{...watch,game:g}]:[]}};
     }
     if(u.pathname==='/admin-agent'){
      if(['watch','unwatch','capture'].includes(body.operation))privateMutations++;
@@ -45,18 +53,30 @@ const root=path.resolve(__dirname,'..');
    }
    return route.fulfill({status:200,contentType:'application/javascript',body:''});
   });
-  await page.goto('https://fixture.test/app-v0630.html');await page.waitForFunction(()=>document.getElementById('royalStartup').hidden);
+  await page.goto('https://fixture.test/app-v0631.html');await page.waitForFunction(()=>document.getElementById('royalStartup').hidden);
   const position=await page.evaluate(()=>{const tiles=[...document.querySelectorAll('.grid [data-page]')];const p=tiles.findIndex(x=>x.dataset.page==='projects');return tiles[p+1]?.dataset.page;});assert.equal(position,'spy');
   const image=page.locator('.spy-tile img');await image.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.spy-tile img').naturalWidth>0);
   assert.equal(await page.locator('[data-sosiska-open]').count(),0);
   await page.locator('[data-page="battle-base"]').click();await page.waitForSelector('[data-battle-query]');
-  await page.evaluate(()=>renderPage('home'));await page.locator('[data-page="spy"]').click();await page.waitForSelector('[data-spy-team]');
-  assert.equal(await page.locator('[data-spy-control]').count(),0);assert.equal(await page.locator('[data-spy-game]').first().evaluate(e=>getComputedStyle(e).color),'rgb(237, 246, 255)');await page.locator('[data-spy-team]').click();await page.waitForSelector('.spy-snapshots summary');
-  await page.locator('.spy-snapshots summary').click();assert.match(await page.locator('.spy-table').textContent(),/Player <safe>/);assert.equal(await page.locator('.spy-table script').count(),0);
-  const download=page.waitForEvent('download');await page.locator('[data-spy-action="download"]').click();assert.match((await download).suggestedFilename(),/spy-rm-123.json/);
-  published=false;await page.locator('[data-spy-action="list"]').click();await page.waitForFunction(()=>document.querySelector('.spy-screen').textContent.includes('пока не включены'));
+  await page.evaluate(()=>renderPage('home'));assert.equal(await page.locator('.spy-tile small').textContent(),'Отслеживание соперников');await page.locator('[data-page="spy"]').click();await page.waitForSelector('[data-spy-view]');
+  for(const g of ['rm','rk']){
+   if(g==='rk'){await page.locator('[data-sosiska-action="switch-game"][data-game="rk"]').click();}
+   await page.locator('[data-sosiska-action="team"]').first().click();await page.waitForFunction(()=>document.querySelector('[data-spy-view]')?.getAttribute('aria-busy')==='false'&&document.querySelector('[data-sosiska-period-overview]')?.textContent.includes('снимков: 3'));
+   if(process.env.ROYAL_SPY_SCREENSHOT_DIR&&width===390)await page.locator('[data-sosiska-team-focus]').screenshot({path:path.join(process.env.ROYAL_SPY_SCREENSHOT_DIR,'spy-shared-'+g+'.png')});
+   assert.equal(await page.locator('[data-spy-admin-host],[data-sosiska-interval],[data-sosiska-action="watch"],[data-sosiska-action="unwatch"],[data-sosiska-action="capture"],[data-sosiska-action="quick-watch"]').count(),0);
+   assert.ok(await page.locator('[data-chart-viewport]').count()>0);if(await page.locator('[data-sosiska-action="metric"][data-team-metric="true"][data-metric="crowns"]').first().getAttribute('aria-pressed')!=='true')await page.locator('[data-sosiska-action="metric"][data-team-metric="true"][data-metric="crowns"]').first().click();await page.waitForFunction(()=>document.querySelector('[data-sosiska-action="metric"][data-team-metric="true"][data-metric="crowns"]')?.getAttribute('aria-pressed')==='true');
+   await page.locator('[data-sosiska-action="roster-view"]').click();await page.waitForSelector('.sosiska-roster');assert.match(await page.locator('.sosiska-roster').first().textContent(),/Player <safe>/);
+   await page.locator('[data-sosiska-action="profile"][data-profile-id="9"]').click();await page.waitForSelector('[data-player-profile]');assert.match(await page.locator('[data-player-profile]').textContent(),/Player <safe>/);
+   await page.locator('[data-sosiska-action="left-members"]').click();await page.waitForSelector('[data-membership-view="left"]');assert.match(await page.locator('[data-membership-view="left"]').textContent(),/Departed/);
+   await page.locator('[data-sosiska-action="new-members"]').click();await page.waitForSelector('[data-membership-view="joined"]');assert.match(await page.locator('[data-membership-view="joined"]').textContent(),/Newcomer/);
+   await page.locator('[data-sosiska-action="history"]').click();await page.waitForFunction(()=>document.querySelector('[data-sosiska-team-content]')?.textContent.includes('Журнал снимков'));
+   await page.locator('.sosiska-export summary').click();await page.locator('[data-export-date="from"]').fill('2026-12-12');await page.locator('[data-export-date="to"]').fill('2026-12-12');await page.locator('[data-sosiska-action="export"]').click();await page.waitForSelector('[data-sosiska-action="export-download"]');
+   const download=page.waitForEvent('download');await page.locator('[data-sosiska-action="export-download"]').click();assert.match((await download).suggestedFilename(),/spy-.*-123.json/);
+   await page.evaluate(()=>{const b=document.createElement('button');b.dataset.sosiskaAction='capture';document.querySelector('[data-spy-view]').append(b);b.click();b.remove();});
+  }
+  assert.equal(privateMutations,0);assert.equal(publicOps.length,0,'member view never calls admin-spy');
   // Exercise actual existing admin agent + injected public controls, not a copied form.
-  role='admin';await page.evaluate(()=>{authState.role={code:'admin',isChatAdmin:true};});
+  published=false;role='admin';await page.evaluate(()=>{authState.role={code:'admin',isChatAdmin:true};});
   for(const game of ['rm','rk']){
    await page.evaluate(g=>RoyalSosiska.open(g),game);await page.locator('[data-sosiska-action="team"]').first().click();await page.waitForSelector('[data-spy-admin-host] summary');
    await page.locator('[data-spy-admin-host] summary').click();await page.locator('[data-spy-public-interval]').fill('1');await page.locator('[data-spy-control="watch"]').click();await page.waitForSelector('[data-spy-control="unwatch"]',{state:'attached'});
@@ -66,6 +86,6 @@ const root=path.resolve(__dirname,'..');
   assert.equal(privateMutations,0,'public controls never modify ordinary watch schedules');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
   await page.screenshot({path:process.env.ROYAL_SPY_SCREENSHOT_DIR?path.join(process.env.ROYAL_SPY_SCREENSHOT_DIR,'spy-admin-'+width+'.png'):undefined});
-  console.log('PASS member battle base, spy tile/image/read/download, admin RM/RK public toggles and private-watch isolation',width);await page.close();
+  console.log('PASS shared Sosiska public charts/roster/profiles/membership/history/export, admin controls/private isolation',width);await page.close();
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e.stack);process.exit(1)});

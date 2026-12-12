@@ -1,3 +1,4 @@
+import {spyViewRecord} from './public-spy-view.js';
 // Independent public observations. No private watch history or owner-only metrics.
 const id=v=>typeof v==='string'&&/^[1-9]\d{0,18}$/.test(v)&&BigInt(v)<=9223372036854775807n;
 const num=v=>Number.isSafeInteger(v)&&v>=0?v:null;
@@ -10,7 +11,7 @@ export function publicTeam(raw,game,teamId){
   return {id:String(m.UserId),name:text(m.Name),level:num(m.Level),score:num(game==='rk'?m.Cup:m.Crown)};
  });
  if(new Set(members.map(m=>m.id)).size!==members.length)fail('SPY_INVALID_MEMBER',502);
- return {id:teamId,name:text(raw.TeamName),game,members};
+ return {id:teamId,name:text(raw.TeamName),game,members,metadata:{score:num(raw.Score),description:text(raw.Description,1024),logo:num(raw.TeamLogo??raw.Logo),leader:id(String(raw.Leader))?String(raw.Leader):null,coLeaders:(Array.isArray(raw.CoLeaders)?raw.CoLeaders:[]).map(String).filter(id).slice(0,50),minLevel:num(raw.MinLevel),minScore:num(game==='rk'?raw.MinCup:raw.MinCrown),open:typeof (raw.Type??raw.IsOpen)==='boolean'?(raw.Type??raw.IsOpen):null}};
 }
 export async function readPublicTeam(env,game,teamId,fetcher=fetch){
  const origin=game==='rm'?'https://specnaz-royal-match-agent-stage1.specnaz-sosiska.workers.dev':'https://specnaz-royal-kingdom-search-stage1.soloway3852.workers.dev';
@@ -39,7 +40,7 @@ export function createPublicSpyStore({storage,readTeam,now=Date.now,setAlarm=asy
   w[k]={...item,teamName:team.name,lastSuccessAt:at,lastError:null,nextDueAt:now()+item.intervalMinutes*60000};
  }
  async function perform(b){
-  if(!['list','watch','unwatch','history'].includes(b.operation))fail('SPY_OPERATION_INVALID');
+  if(!['list','watch','unwatch','history','viewHistory','member'].includes(b.operation))fail('SPY_OPERATION_INVALID');
   if(b.game!==undefined&&!['rm','rk'].includes(b.game))fail('SPY_GAME_INVALID');
   const w=await all();
   if(b.operation==='list')return {watches:Object.values(w).filter(x=>x.enabled&&(!b.game||x.game===b.game)).map(({nextDueAt,enabled,...x})=>x)};
@@ -57,9 +58,10 @@ export function createPublicSpyStore({storage,readTeam,now=Date.now,setAlarm=asy
    if(w[k])w[k]={...w[k],enabled:false,publication:w[k].publication+1};await storage.put('spy:watches',w);await schedule(w);return {watching:false};
   }
   if(!w[k]?.enabled||b.publication!==undefined&&b.publication!==w[k].publication)fail('SPY_NOT_PUBLISHED',404);
+  if(b.operation==='member'){if(!id(b.userId))fail('SPY_MEMBER_INVALID');const meta=await storage.get('spy:meta:'+k)||{head:0};for(let n=meta.head;n>0;n--){const r=await storage.get(recordKey(k,n));if(r?.team.members.some(p=>p.id===b.userId))return {allowed:true};}fail('SPY_MEMBER_NOT_PUBLISHED',404);}
   if(b.limit!==undefined&&(!Number.isInteger(b.limit)||b.limit<1||b.limit>20)||b.before!==undefined&&(!Number.isSafeInteger(b.before)||b.before<1))fail('SPY_PAGE_INVALID');
   const meta=await storage.get('spy:meta:'+k)||{head:0};let n=Math.min(meta.head,b.before===undefined?meta.head:b.before-1);const records=[];
-  for(;n>0&&records.length<(b.limit??10);n--){const r=await storage.get(recordKey(k,n));if(!r)fail('SPY_HISTORY_INCOMPLETE',502);records.push(r);}
+  for(;n>0&&records.length<(b.limit??10);n--){const r=await storage.get(recordKey(k,n));if(!r)fail('SPY_HISTORY_INCOMPLETE',502);records.push(b.operation==='viewHistory'?spyViewRecord(r,n>1?await storage.get(recordKey(k,n-1)):null):r);}
   return {watch:{...w[k],nextDueAt:undefined,enabled:undefined},records,nextBefore:n>0?records.at(-1).sequence:null};
  }
  async function alarm(){

@@ -1,3 +1,4 @@
+import {handleSpyView} from './public-spy-view-api.js';
 import {getProtectedReadContext} from './index.js';
 const authorizePublicAdmin=async(request,env)=>{const c=await getProtectedReadContext(request,env);if(!c.info.isAdmin)throw Object.assign(Error('ADMIN_REQUIRED'),{code:'ADMIN_REQUIRED',status:403});return c;};
 const json=(d,status,headers)=>Response.json(d,{status,headers});
@@ -16,6 +17,7 @@ export function createPublicSpyApi({member=getProtectedReadContext,admin=authori
    if(!env.SOSISKA_RK_MONITOR)throw Object.assign(Error('SPY_STORE_UNAVAILABLE'),{status:503});
    const stub=env.SOSISKA_RK_MONITOR.get(env.SOSISKA_RK_MONITOR.idFromName('spy-public-v1'));
    const call=async body=>{const r=await stub.fetch('https://spy.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,publicSpy:true})});const d=await r.json();if(!r.ok||!d.ok)throw Object.assign(Error(d.error||'SPY_UNAVAILABLE'),{code:d.error,status:r.status});return d.data;};
+   if(!management&&url.searchParams.get('view')==='sosiska')return await handleSpyView(request,env,headers,call);
    const data=await call(b);
    if(!management&&url.searchParams.get('download')==='1'){
     if(b.operation!=='history')return json({ok:false,error:'SPY_TEAM_INVALID'},400,headers);

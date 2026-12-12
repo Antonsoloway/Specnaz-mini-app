@@ -52,12 +52,13 @@ try{
  assert.equal((await manage({operation:'watch',game:'rm',teamId:'12345'})).status,403);
  status='administrator';const watch=await manage({operation:'watch',game:'rm',teamId:'12345',intervalMinutes:1});assert.equal(watch.status,200,await watch.clone().text());
  status='member';const listing=await read('/spy',headers('member'));assert.equal(listing.status,200);assert.equal((await listing.json()).data.watches.length,1);
+ const adapted=await read('/spy?view=sosiska&operation=history&game=rm&teamId=12345',headers('member'));assert.equal(adapted.status,200);const adaptedData=await adapted.json();assert.equal(adaptedData.data.records[0].changes.baseline,true);assert.equal(adaptedData.data.records[0].snapshot.raw.TeamId,'12345');assert.equal((await read('/spy?view=sosiska&operation=watch&game=rm&teamId=12345',headers('member'))).status,405);
  const snapshots=await read('/spy?game=rm&teamId=12345',headers('member'));assert.equal(snapshots.status,200);assert.equal((await snapshots.json()).data.records.length,1);
  const file=await read('/spy?game=rm&teamId=12345&download=1',headers('member'));assert.equal((await file.json()).records.length,1);
  status='left';for(const path of ['/spy','/battle-base','/verify-battle-session'])assert.equal((await read(path,headers('member'))).status,403);
  status='administrator';assert.equal((await manage({operation:'unwatch',game:'rm',teamId:'12345'})).status,200);
  status='member';assert.equal((await read('/spy?game=rm&teamId=12345',headers('member'))).status,404);
  assert.equal((await read('/spy',{...headers('member'),Authorization:'Bearer forged'})).status,401);
- const health=await read('/health',{});assert.equal((await health.json()).version,'1.47.0');
+ const health=await read('/health',{});assert.equal((await health.json()).version,'1.48.0');
  console.log(JSON.stringify({workerd:'PASS',participants:257,protectedMedia:6,singleMembershipReadPerRequest:true,gameCache:true,demotionExitOriginTokenGuards:true,registryReads,adminReads,realNetworkCalls:0}));
 }finally{await mf?.dispose();await rm(persist,{recursive:true,force:true});}

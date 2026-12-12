@@ -158,8 +158,13 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
   return {start:(teamId,teamIds,ownerMetrics)=>serial(()=>start(teamId,teamIds,ownerMetrics)),status,timeline,step:()=>serial(step)};
 }
 export class SosiskaAnalysisJobs {
-  constructor(ctx,env,fetchAgent=fetch,analyze=requestSosiskaAnalysis){this.jobs=createAnalysisJobs({storage:ctx.storage,env,fetchAgent,analyze});}
-  async fetch(request){try{const b=await request.json();const data=b.operation==='start'?await this.jobs.start(b.teamId,b.teamIds,request.headers.get('X-Sosiska-Metrics-Scope')==='owner'):b.operation==='status'?await this.jobs.status(b.jobId,b.teamId,b.teamIds):b.operation==='timeline'?await this.jobs.timeline(b.jobId,b.teamId,b.before,b.limit):null;if(!data)return json({ok:false,error:'ANALYSIS_INVALID'},400);return json({ok:true,data});}catch(e){return json({ok:false,error:safeError(e)},503);}}
+  constructor(ctx,env,fetchAgent=fetch,analyze=requestSosiskaAnalysis){this.ctx=ctx;this.jobs=createAnalysisJobs({storage:ctx.storage,env,analyze:async args=>analyze(await ctx.storage.get('spy:analysis-game')==='rk'?{...args,task:'Это игра Royal Kingdom (RK). Поле Crown означает кубки Cup, а не короны. Не применяй расписание RM. '+args.task}:args),fetchAgent:async(url,opts)=>{
+    const game=await ctx.storage.get('spy:analysis-game');if(!game)return fetchAgent(url,opts);
+    const b=JSON.parse(opts.body);if(b.operation!=='history')throw Error('ANALYSIS_INVALID');
+    const stub=env.SOSISKA_RK_MONITOR.get(env.SOSISKA_RK_MONITOR.idFromName('spy-public-v1'));
+    return stub.fetch('https://spy.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,operation:'viewHistory',publicSpy:true,game})});
+  }});}
+  async fetch(request){try{const game=request.headers.get('X-Sosiska-Public-Game');if(game){if(!['rm','rk'].includes(game))throw Error('ANALYSIS_INVALID');const old=await this.ctx.storage.get('spy:analysis-game');if(old&&old!==game)throw Error('ANALYSIS_INVALID');await this.ctx.storage.put('spy:analysis-game',game);}const b=await request.json();const data=b.operation==='start'?await this.jobs.start(b.teamId,b.teamIds,request.headers.get('X-Sosiska-Metrics-Scope')==='owner'):b.operation==='status'?await this.jobs.status(b.jobId,b.teamId,b.teamIds):b.operation==='timeline'?await this.jobs.timeline(b.jobId,b.teamId,b.before,b.limit):null;if(!data)return json({ok:false,error:'ANALYSIS_INVALID'},400);return json({ok:true,data});}catch(e){return json({ok:false,error:safeError(e)},503);}}
   async alarm(){await this.jobs.step();}
 }
 
