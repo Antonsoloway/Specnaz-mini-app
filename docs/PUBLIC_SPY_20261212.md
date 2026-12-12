@@ -11,7 +11,7 @@
 - `/admin-spy` POST: list/watch/unwatch, live admin + CRM check, без кеша положительного решения между запросами. Старый authorizeAdmin v1380 имеет TTL60s и для нового API намеренно не используется.
 - Existing SOSISKA_RK_MONITOR binding, новый изолированный объект `spy-public-v1`, ключи `spy:*`. Папки/приватные снимки/обычные watch schedules не читаются и не изменяются. Новая миграция DO не нужна.
 - Публикация включается только явным действием администратора в деталях команды RM/RK. Интервал независимый, 1–10080 мин, default60. Выключение сразу скрывает список и блокирует историю/скачивание. При смене publication generation уже начатые download pages прекращаются.
-- Первое включение пытается получить новый снимок. При недоступном агенте публикуется явный статус без выдуманных данных; alarm повторяет чтение. Максимум200 конфигураций,4 due-команды за alarm.
+- Первое включение пытается получить новый снимок. При недоступном агенте публикуется явный статус без выдуманных данных; alarm повторяет чтение. Максимум200 конфигураций,4 due-команды за alarm; оставшийся due backlog перепланируется через1сек без дополнительной минуты ожидания.
 - Публичный снимок: идентификатор/имя команды, игра, время, игровой ID/имя/уровень/короны RM или кубки RK участника. Никаких Telegram-ID, ключей, сырых ответов, HelpCount или owner-only метрик. Отдельная allowlist-проекция, <=50 игроков.
 
 ## Интерфейс
@@ -22,6 +22,6 @@
 
 ## Проверки и границы доказательств
 
-405 application contracts PASS. Real workerd/SQLite с контролируемыми внешними ответами: member/archive/callback, admin-only denial, public enable/history/download/disable, forged tokens, exit/origin guards PASS. Chromium 320/390/768: настоящая страница0630, картинка и место плитки, member archive, read/download, админские RM/RK переключатели и отсутствие private mutations PASS. Integrated startup admin-fast/admin-slow/member/denied PASS.
+406 application contracts PASS (включая6команд и продолжение bounded batches). Real workerd/SQLite с контролируемыми внешними ответами: member/archive/callback, admin-only denial, public enable/history/download/disable, forged tokens, exit/origin guards PASS. Chromium 320/390/768: настоящая страница0630, картинка и место плитки, member archive, read/download, админские RM/RK переключатели и отсутствие private mutations PASS. Integrated startup admin-fast/admin-slow/member/denied PASS.
 
 Это контролируемые сценарии, а не приёмка на авторизованном телефоне владельца. Рабочие команды не публиковались автоматически; администратор сам выбирает публичные отслеживания. Финальные production IDs и Pages readback фиксируются в CURRENT_STATE.md и WORK_HISTORY.md после выпуска.
