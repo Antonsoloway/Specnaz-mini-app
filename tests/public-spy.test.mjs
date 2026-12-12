@@ -90,3 +90,79 @@ test('public AI jobs survive restart and read only public snapshots with RK metr
  for(let i=0;i<12;i++){await job.alarm();const s=await job.jobs.status(started.data.jobId);if(s.state==='done')break;assert.notEqual(s.state,'failed');}
  const done=await job.jobs.status(started.data.jobId);assert.equal(done.state,'done');assert.equal(done.teams[0].count,1);assert.ok(reads>0&&analyses>0);assert.deepEqual(f.map.get('rk:watches:v1'),{123:{private:true}});
 });
+
+test('merged history includes pre-public private snapshots and independent public captures, pinned paging, exact-time tie, and old members',async()=>{
+ const {createPeriodAccumulator}=await import('../worker/src/sosiska-period.js');
+ let now=Date.parse('2026-12-12T11:00:00.000Z'),privateReads=0;
+ const privateRows={rm:[],rk:[]},m=new Map(),storage={get:async k=>m.get(k),put:async(k,v)=>m.set(k,structuredClone(v))};
+ function add(game,at,player,level,score){
+  const rows=privateRows[game],sequence=rows.length+1;
+  rows.push({sequence,snapshot:{teamId:'123',capturedAt:new Date(at).toISOString(),raw:{Status:0,TeamId:'123',TeamName:'Team',Members:[{UserId:player,Name:'Player '+player,Level:level,Crown:score,Cup:score,HelpCount:999,token:'PRIVATE_TOKEN'}],ownerSecret:'never'},tournament:{secret:'never'}},changes:{secret:'never'}});
+ }
+ const service=createPublicSpyStore({storage,now:()=>now,readTeam:async(g,id)=>publicTeam(raw(id),g,id),readPrivateHistory:async(game,id,{before,limit})=>{
+  privateReads++;assert.equal(id,'123');const rows=privateRows[game],end=Math.min(rows.length,(before??Infinity)-1),records=rows.slice(Math.max(0,end-limit),end).reverse();
+  return {teamId:id,records,nextBefore:records.at(-1)?.sequence>1?records.at(-1).sequence:null};
+ }});
+ const op=(operation,game='rm',params={})=>service.perform({operation,game,teamId:'123',...params});
+ for(const game of ['rm','rk']){
+  for(let n=0;n<24;n++)add(game,now-180*60000+n*60000,n===0?'777':'9',60+n,3+n);
+  add(game,now,'9',100,8);
+ }
+ await assert.rejects(op('viewHistory'),/SPY_NOT_PUBLISHED/);assert.equal(privateReads,0);
+ await op('watch','rm',{intervalMinutes:1});await op('watch','rk',{intervalMinutes:1});
+ now+=60000;await service.alarm();
+ add('rm',now+30000,'9',102,9);
+ const first=await op('viewHistory','rm',{limit:5});
+ assert.equal(first.records[0].snapshot.capturedAt,new Date(now+30000).toISOString());
+ assert.equal(first.records[0].sequence,27);assert.equal(first.watch.startedAt,'2026-12-12T08:00:00.000Z');
+ assert.equal(first.records[1].snapshot.capturedAt,new Date(now).toISOString());
+ assert.doesNotMatch(JSON.stringify(first),/HelpCount|PRIVATE_TOKEN|ownerSecret|tournament/);
+ // A new snapshot between source heads would otherwise shift the combined rank.
+ add('rm',now+60000,'9',103,10);
+ const acc=createPeriodAccumulator('123');first.records.forEach(r=>acc.add(r));
+ let before=first.nextBefore,last;
+ while(before){last=await op('viewHistory','rm',{limit:5,before,historyToken:first.historyToken});assert.equal(last.historyToken,first.historyToken);last.records.forEach(r=>acc.add(r));before=last.nextBefore;}
+ assert.equal(acc.result().complete,true);assert.equal(acc.result().snapshotCount,27);
+ assert.equal(acc.result().from,'2026-12-12T08:00:00.000Z');assert.equal(acc.result().players.some(p=>p.userId==='777'),true);
+ assert.equal(last.records.at(-1).sequence,1);assert.equal(last.records.at(-1).changes.baseline,true);
+ assert.equal((await op('member','rm',{userId:'777'})).allowed,true);
+ await assert.rejects(op('member','rm',{userId:'999'}),/SPY_MEMBER_NOT_PUBLISHED/);
+ const current=await op('viewHistory','rm',{limit:1});assert.equal(current.records[0].sequence,28);assert.notEqual(current.historyToken,first.historyToken);
+ const rk=await op('viewHistory','rk',{limit:1});assert.equal(rk.records[0].sequence,26);assert.equal(rk.records[0].snapshot.raw.Members[0].Crown,7);
+ const count=privateReads;await op('unwatch');await assert.rejects(op('viewHistory','rm',{historyToken:first.historyToken}),/SPY_NOT_PUBLISHED/);assert.equal(privateReads,count);
+ assert.ok((await op('viewHistory','rk')).records.length>0);
+});
+test('public profile GET without a content type reaches the actual JSON-only Sosiska profile handler',async()=>{
+ const {handleSpyView}=await import('../worker/src/public-spy-view-api.js');
+ const {createSosiskaApi}=await import('../worker/src/sosiska-api.js');
+ let calls=0;const env={RM_AGENT_API_KEY:'x'.repeat(40)};
+ const handler=createSosiskaApi({authorizeAdmin:async()=>({telegramId:''}),fetchAgent:async(url,opts)=>{
+  calls++;assert.match(url,/v1\/invoke$/);assert.deepEqual(JSON.parse(opts.body).payload,{userId:'9'});
+  return Response.json({ok:true,data:{RequestedUserId:'9',Profile:{Name:'Player',Level:100,Crown:8,JoinDate:'123',TeamId:'123',TeamName:'Team'},Stats:[{Id:2,Value:'20'}]}});
+ }});
+ const read=async b=>{assert.equal(b.teamId,'123');assert.equal(b.game,'rm');if(b.operation==='member'&&b.userId!=='9')throw Object.assign(Error('SPY_MEMBER_NOT_PUBLISHED'),{status:404});return {allowed:true};};
+ const request=new Request('https://app.test/spy?view=sosiska&operation=profile&game=rm&teamId=123&userId=9',{headers:{Authorization:'Bearer member'}});
+ const r=await handleSpyView(request,env,{},read,handler);assert.equal(r.status,200);const d=await r.json();assert.equal(d.data.userId,'9');assert.equal(d.data.stats.firstTryWins,'20');assert.equal(d.capabilities.ownerTeamMetrics,false);assert.equal(calls,1);
+});
+
+test('1001 private snapshots: fast latest, bounded resumable index, warm paging and forged-head denial',async()=>{
+ let reads=0;const head=1001,teamId='123',game='rm',now=Date.parse('2026-12-12T11:00:00.000Z');
+ const storageMap=new Map(),storage={get:async k=>storageMap.get(k),put:async(k,v)=>storageMap.set(k,structuredClone(v))};
+ const rawAt=n=>({sequence:n,snapshot:{teamId,capturedAt:new Date(now-(head-n+1)*60000).toISOString(),raw:{TeamId:teamId,TeamName:'Long archive',TeamLogo:3,Members:[{UserId:'9',Name:'Player',Level:n,Crown:n,HelpCount:999,token:'secret'}]}}});
+ const service=createPublicSpyStore({storage,now:()=>now,readTeam:async(g,id)=>publicTeam(raw(id),g,id),readPrivateHistory:async(g,id,{before,limit})=>{
+  reads++;assert.equal(g,game);assert.equal(id,teamId);
+  const end=Math.min(head,(before??Infinity)-1),records=Array.from({length:Math.min(end,limit)},(_,i)=>rawAt(end-i));
+  return {teamId,records,nextBefore:records.at(-1)?.sequence>1?records.at(-1).sequence:null};
+ }});
+ const op=(operation,params={})=>service.perform({operation,game,teamId,...params});
+ await op('watch',{intervalMinutes:60});
+ const latest=await op('latest');assert.equal(reads,1);assert.equal(latest.raw.TeamId,teamId);
+ reads=0;await assert.rejects(op('viewHistory',{limit:20,historyToken:'1:999999999999999:1'}),/SPY_PAGE_INVALID/);assert.equal(reads,1);
+ reads=0;await assert.rejects(op('viewHistory',{limit:20}),/SPY_HISTORY_PREPARING/);assert.equal(reads,40);
+ const beforeRetry=reads,first=await op('viewHistory',{limit:20});
+ assert.equal(first.records[0].sequence,1002);assert.equal(first.watch.startedAt,rawAt(1).snapshot.capturedAt);
+ assert.ok(reads-beforeRetry<16,'retry resumes already indexed pages');
+ const beforePage=reads,second=await op('viewHistory',{limit:20,before:first.nextBefore,historyToken:first.historyToken});
+ assert.equal(second.records[0].sequence,982);assert.equal(second.historyToken,first.historyToken);assert.ok(reads-beforePage<=2,'warm page does not rebuild index');
+ assert.doesNotMatch(JSON.stringify(first),/HelpCount|secret/);
+});

@@ -24,7 +24,10 @@ const options={rootPath:dirname(scriptPath),name:'protected-reads-fixture',modul
   if(u.pathname.includes('achievements')){registryReads++;return Response.json({catalog:[],participants:{}})}
   return Response.json({participants:members,teams:[team],specnazHistory:{sections:[]}});
  }
- if(u.hostname.includes('agent-stage1')){agentCalls++;const body=await request.json();assert.equal(body.operation,'getTeamInfo');assert.equal(body.payload.teamId,'12345');return Response.json({ok:true,data:{Status:0,TeamId:'12345',TeamName:'Fixture',Members:[],Leader:'',CoLeaders:[]}})}
+ if(u.hostname.includes('agent-stage1')){agentCalls++;const body=await request.json();
+  if(u.pathname==='/v1/monitor'){assert.equal(body.operation,'history');assert.equal(body.teamId,'12345');const records=body.before===1?[]:[{sequence:1,snapshot:{teamId:'12345',capturedAt:'2026-12-12T08:00:00.000Z',raw:{TeamId:'12345',TeamName:'Fixture',Members:[{UserId:'777',Name:'Former player',Level:10,Crown:2,HelpCount:999}],ownerSecret:'never'}}}];return Response.json({ok:true,data:{teamId:'12345',records,nextBefore:null}})}
+  if(body.operation==='getProfile'){assert.equal(body.payload.userId,'777');return Response.json({ok:true,data:{RequestedUserId:'777',Profile:{Name:'Former player',Level:10,Crown:2,JoinDate:'123',TeamId:'12345',TeamName:'Fixture'},Stats:[{Id:2,Value:'10'}]}})}
+  assert.equal(body.operation,'getTeamInfo');assert.equal(body.payload.teamId,'12345');return Response.json({ok:true,data:{Status:0,TeamId:'12345',TeamName:'Fixture',Members:[],Leader:'',CoLeaders:[]}})}
  throw Error('Unexpected host '+u.hostname);
 }};
 let mf;
@@ -52,13 +55,13 @@ try{
  assert.equal((await manage({operation:'watch',game:'rm',teamId:'12345'})).status,403);
  status='administrator';const watch=await manage({operation:'watch',game:'rm',teamId:'12345',intervalMinutes:1});assert.equal(watch.status,200,await watch.clone().text());
  status='member';const listing=await read('/spy',headers('member'));assert.equal(listing.status,200);assert.equal((await listing.json()).data.watches.length,1);
- const adapted=await read('/spy?view=sosiska&operation=history&game=rm&teamId=12345',headers('member'));assert.equal(adapted.status,200);const adaptedData=await adapted.json();assert.equal(adaptedData.data.records[0].changes.baseline,true);assert.equal(adaptedData.data.records[0].snapshot.raw.TeamId,'12345');assert.equal((await read('/spy?view=sosiska&operation=watch&game=rm&teamId=12345',headers('member'))).status,405);
+ const adapted=await read('/spy?view=sosiska&operation=history&game=rm&teamId=12345',headers('member'));assert.equal(adapted.status,200);const adaptedData=await adapted.json();assert.equal(adaptedData.data.records.length,2);assert.equal(adaptedData.data.records.at(-1).changes.baseline,true);assert.equal(adaptedData.data.records.at(-1).snapshot.capturedAt,'2026-12-12T08:00:00.000Z');assert.equal(adaptedData.data.records[0].snapshot.raw.TeamId,'12345');assert.doesNotMatch(JSON.stringify(adaptedData),/HelpCount|ownerSecret/);const profile=await read('/spy?view=sosiska&operation=profile&game=rm&teamId=12345&userId=777',headers('member'));assert.equal(profile.status,200,await profile.clone().text());assert.equal((await profile.json()).data.stats.firstTryWins,'10');assert.equal((await read('/spy?view=sosiska&operation=watch&game=rm&teamId=12345',headers('member'))).status,405);
  const snapshots=await read('/spy?game=rm&teamId=12345',headers('member'));assert.equal(snapshots.status,200);assert.equal((await snapshots.json()).data.records.length,1);
  const file=await read('/spy?game=rm&teamId=12345&download=1',headers('member'));assert.equal((await file.json()).records.length,1);
  status='left';for(const path of ['/spy','/battle-base','/verify-battle-session'])assert.equal((await read(path,headers('member'))).status,403);
  status='administrator';assert.equal((await manage({operation:'unwatch',game:'rm',teamId:'12345'})).status,200);
  status='member';assert.equal((await read('/spy?game=rm&teamId=12345',headers('member'))).status,404);
  assert.equal((await read('/spy',{...headers('member'),Authorization:'Bearer forged'})).status,401);
- const health=await read('/health',{});assert.equal((await health.json()).version,'1.48.0');
+ const health=await read('/health',{});assert.equal((await health.json()).version,'1.49.0');
  console.log(JSON.stringify({workerd:'PASS',participants:257,protectedMedia:6,singleMembershipReadPerRequest:true,gameCache:true,demotionExitOriginTokenGuards:true,registryReads,adminReads,realNetworkCalls:0}));
 }finally{await mf?.dispose();await rm(persist,{recursive:true,force:true});}

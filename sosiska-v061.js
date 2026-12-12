@@ -16,7 +16,7 @@
   const advanced=()=>ownerMetrics&&featureSession===session();
   let eventPlayerId=null,eventPlayerScope=null;
   let picker=null;
-  let epoch=0,opened=false,busy=false,query='',candidates=[],offset=0,team=null,watches=[],watchesLoaded=false,watchDetailsEpoch=0,records=[],nextBefore=null,notice='',analysis=null;
+  let epoch=0,opened=false,busy=false,query='',candidates=[],offset=0,team=null,watches=[],watchesLoaded=false,watchDetailsEpoch=0,records=[],nextBefore=null,historyToken=null,notice='',analysis=null;
   let analysisMode=null,analysisEpoch=0,profileId=null,profileLoading=false,profileError='',profileReturnView='roster';
   let eventError='',profileFallback=null;
   let teamMetrics=new Set(['levels']);
@@ -700,7 +700,7 @@
   }
   async function loadPeriod(e){
     if(typeof SosiskaPeriod==='undefined')throw new Error('Обновите приложение для загрузки динамики.');
-    const acc=SosiskaPeriod.createPeriodAccumulator(team.TeamId,{retainIntervals:true,membershipHistory:true,includeHelp:advanced()});let before;
+    const acc=SosiskaPeriod.createPeriodAccumulator(team.TeamId,{retainIntervals:true,membershipHistory:true,includeHelp:advanced()});let before,periodHistoryToken;
     tournamentPeriod={observations:0,latestTeamScore:null,verifiedTeamIntervals:0,excludedIntervals:0,teamGain:0,players:new Map(),series:[],events:new Map()};
     const addTournamentRecord=r=>{
       if(!advanced())return;
@@ -755,7 +755,8 @@
     try{
       for(;;){
         if(e!==epoch||!opened||stopPeriod)break;
-        const page=await api('history',{teamId:team.TeamId,limit:20,...(before?{before}:{})},e);
+        const page=await api('history',{teamId:team.TeamId,limit:20,...(before?{before}:{}),...(publicMode&&periodHistoryToken?{historyToken:periodHistoryToken}:{})},e);
+        if(publicMode&&page.historyToken){if(periodHistoryToken&&periodHistoryToken!==page.historyToken)throw Error('История изменилась. Повторите загрузку.');periodHistoryToken=page.historyToken;}
         if(!Array.isArray(page.records))throw new Error('Не удалось загрузить историю.');
         if(!page.records.length){if(before)throw new Error('История неполная. Повторите загрузку.');break;}
         for(const record of page.records){acc.add(record);addTournamentRecord(record);}
@@ -767,7 +768,7 @@
       if(e===epoch&&opened){period=acc.result();notice=period.complete?'Весь период загружен.':period.snapshotCount?'Загрузка остановлена; показана часть периода.':'Снимков пока нет.';}
     }catch(error){if(/^PERIOD_/.test(error.message))throw new Error('История содержит пропуск или некорректное время. Показана только проверенная часть периода.');throw error;}finally{if(e===epoch)periodLoading=false;}
   }
-  async function loadHistory(e,append=false){const d=await api('history',{teamId:team.TeamId,limit:5,...(append?{before:nextBefore}:{})},e);records=append?[...records,...d.records]:d.records;nextBefore=d.nextBefore;}
+  async function loadHistory(e,append=false){const d=await api('history',{teamId:team.TeamId,limit:5,...(append?{before:nextBefore}:{}),...(publicMode&&append&&historyToken?{historyToken}:{})},e);if(publicMode&&append&&historyToken&&d.historyToken!==historyToken)throw Error('История изменилась. Повторите загрузку.');records=append?[...records,...d.records]:d.records;nextBefore=d.nextBefore;historyToken=d.historyToken??null;}
   async function run(task){if(busy||!opened||!canRead())return;const e=epoch;busy=true;notice='';render();try{await task(e);}catch(error){if(!error.stale)notice=error.name==='AbortError'?'Сервер не ответил вовремя. Повторите попытку.':error.message;}finally{if(e===epoch&&opened){busy=false;render();}}}
   async function enrichWatchLabels(e,version,items){
     // These optional history calls must never delay the list or disable buttons.
@@ -778,9 +779,9 @@
         if(e!==epoch||!opened||version!==watchDetailsEpoch)return;
         if(w.teamName&&w.teamLogo)continue;
         try{
-          const data=await api('history',{teamId:w.teamId,limit:1},e);
+          const data=publicMode?await api('team',{teamId:w.teamId},e):await api('history',{teamId:w.teamId,limit:1},e);
           if(e!==epoch||!opened||version!==watchDetailsEpoch)return;
-          const raw=data.records?.[0]?.snapshot?.raw;
+          const raw=publicMode?data:data.records?.[0]?.snapshot?.raw;
           if(raw?.TeamId!==w.teamId)continue;
           w.teamName=raw.TeamName;w.teamLogo=emblemLogo(raw);
           if(game==='rm')window.RoyalTeamEmblems?.remember(w.teamId,w.teamLogo);
@@ -887,8 +888,8 @@
       if(action==='clear-selection'){selected.clear();comparison=null;await switchAnalysis(team?'team':null,e);return;}
       if(action==='analysis-selected'){if(analysisMode!=='selected')return;if(selected.size<2)throw Error('Выберите от двух до пяти команд.');const params=analysisParams(),data=await api('analysis',params,e);if(!matchesAnalysis(data,params))throw Error('Ответ ИИ не соответствует выбранным командам.');analysis=data;schedulePoll();return;}
       if(action==='compare'){if(selected.size<2)throw Error('Выберите от двух до пяти команд.');const periods=[];comparison=null;
-       for(const id of selected.keys()){notice='Загружаем историю: '+selected.get(id);render();const acc=SosiskaPeriod.createPeriodAccumulator(id,{retainIntervals:true,includeHelp:advanced()});let before;
-        for(;;){const page=await api('history',{teamId:id,limit:20,...(before?{before}:{})},e);if(!page.records.length)break;for(const r of page.records)acc.add(r);if(!page.nextBefore)break;if(before&&page.nextBefore>=before)throw Error('Ошибка порядка истории.');before=page.nextBefore;}
+       for(const id of selected.keys()){notice='Загружаем историю: '+selected.get(id);render();const acc=SosiskaPeriod.createPeriodAccumulator(id,{retainIntervals:true,includeHelp:advanced()});let before,comparisonHistoryToken;
+        for(;;){const page=await api('history',{teamId:id,limit:20,...(before?{before}:{}),...(publicMode&&comparisonHistoryToken?{historyToken:comparisonHistoryToken}:{})},e);if(publicMode&&page.historyToken){if(comparisonHistoryToken&&comparisonHistoryToken!==page.historyToken)throw Error('История изменилась. Повторите загрузку.');comparisonHistoryToken=page.historyToken;}if(!page.records.length)break;for(const r of page.records)acc.add(r);if(!page.nextBefore)break;if(before&&page.nextBefore>=before)throw Error('Ошибка порядка истории.');before=page.nextBefore;}
         periods.push(acc.result());}
        try{comparison=SosiskaPeriod.comparePeriods(periods);for(const row of comparison.teams){row.period=periods.find(p=>p.teamId===row.teamId);row.players=row.period?.players||[];}}catch(error){throw Error(error.message==='COMPARISON_NO_OVERLAP'?'У команд нет общего периода наблюдения.':'Для сравнения каждой команде нужны хотя бы два снимка и полная история.');}return;}
       if(action==='switch-game'){await open(target.dataset.game,publicMode);return;}

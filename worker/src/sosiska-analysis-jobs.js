@@ -48,7 +48,11 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
     return {teamId,points,nextBefore:points.at(-1)?.sequence>1?points.at(-1).sequence:null,complete:!!t.complete,totalSnapshots:t.count};
   }
   async function fetchPage(j,t) {
-    const page=await agent({operation:'history',teamId:t.teamId,limit:5,...(t.before?{before:t.before}:{})});
+    const page=await agent({operation:'history',teamId:t.teamId,limit:5,...(t.before?{before:t.before}:{}),...(t.historyToken?{historyToken:t.historyToken}:{})});
+    // Public merged pages are pinned across alarms and cold starts. An old
+    // in-flight public job cannot silently switch archives mid-traversal.
+    if(t.historyToken&&page.historyToken!==t.historyToken||page.historyToken&&t.before&&!t.historyToken)throw Object.assign(new Error('ANALYSIS_HISTORY_INCOMPLETE'),{permanent:true});
+    if(page.historyToken)t.historyToken=page.historyToken;
     if(!Array.isArray(page.records))throw new Error('ANALYSIS_HISTORY_INVALID');
     if(!page.records.length) {
       if(t.expected!==null&&t.expected!==0)throw Object.assign(new Error('ANALYSIS_HISTORY_INCOMPLETE'),{permanent:true});
