@@ -1,7 +1,7 @@
-import {getProtectedReadContext,protectedReadErrorResponse} from './index.js';
-import {authorizeAdmin} from './entry-v1380.js';
+import {getProtectedReadContext} from './index.js';
+const authorizePublicAdmin=async(request,env)=>{const c=await getProtectedReadContext(request,env);if(!c.info.isAdmin)throw Object.assign(Error('ADMIN_REQUIRED'),{code:'ADMIN_REQUIRED',status:403});return c;};
 const json=(d,status,headers)=>Response.json(d,{status,headers});
-export function createPublicSpyApi({member=getProtectedReadContext,admin=authorizeAdmin}={}){
+export function createPublicSpyApi({member=getProtectedReadContext,admin=authorizePublicAdmin}={}){
  return async function(request,env){
   const headers={'Access-Control-Allow-Origin':String(env.FRONTEND_ORIGIN||'https://antonsoloway.github.io'),'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Vary':'Origin','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
   if(request.headers.has('Origin')&&request.headers.get('Origin')!==headers['Access-Control-Allow-Origin'])return json({ok:false,error:'ORIGIN_DENIED'},403,headers);

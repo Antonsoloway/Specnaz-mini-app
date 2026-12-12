@@ -59,7 +59,7 @@ const root=path.resolve(__dirname,'..');
   role='admin';await page.evaluate(()=>{authState.role={code:'admin',isChatAdmin:true};});
   for(const game of ['rm','rk']){
    await page.evaluate(g=>RoyalSosiska.open(g),game);await page.locator('[data-sosiska-action="team"]').first().click();await page.waitForSelector('[data-spy-admin-host] summary');
-   await page.locator('[data-spy-admin-host] summary').click();await page.locator('[data-spy-public-interval]').fill('1');await page.locator('[data-spy-control="watch"]').click();await page.waitForSelector('[data-spy-control="unwatch"]');
+   await page.locator('[data-spy-admin-host] summary').click();await page.locator('[data-spy-public-interval]').fill('1');await page.locator('[data-spy-control="watch"]').click();await page.waitForSelector('[data-spy-control="unwatch"]',{state:'attached'});
    assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).game,game);assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).intervalMinutes,1);
    await page.locator('[data-spy-admin-host] summary').click();await page.locator('[data-spy-control="unwatch"]').click();await page.waitForFunction(()=>document.querySelector('[data-spy-admin-host]').textContent.includes('Не опубликовано'));
   }
