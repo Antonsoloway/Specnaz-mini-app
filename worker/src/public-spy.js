@@ -1,5 +1,7 @@
 import {spyViewRecord} from './public-spy-view.js';
-// Independent public observations. No private watch history or owner-only metrics.
+import {createMergedSpyHistory} from './public-spy-merged-history.js';
+// Independent public observations; explicitly published teams may also expose
+// their Sosiska history through the same allowlisted game-data projection.
 const id=v=>typeof v==='string'&&/^[1-9]\d{0,18}$/.test(v)&&BigInt(v)<=9223372036854775807n;
 const num=v=>Number.isSafeInteger(v)&&v>=0?v:null;
 const text=(v,n=160)=>String(v??'').slice(0,n);
@@ -26,10 +28,45 @@ export async function readPublicTeam(env,game,teamId,fetcher=fetch){
   })(),new Promise((_,reject)=>{timer=setTimeout(()=>{c.abort();reject(Object.assign(new Error('SPY_AGENT_TIMEOUT'),{code:'SPY_AGENT_TIMEOUT',status:504}));},15000);})]);
  }finally{clearTimeout(timer);}
 }
-export function createPublicSpyStore({storage,readTeam,now=Date.now,setAlarm=async()=>{},deleteAlarm=async()=>{}}){
+// Internal source reader: exactly one game/team and read-only history.
+export async function readSpyPrivateHistory(env,game,teamId,params,fetcher=fetch){
+ if(!['rm','rk'].includes(game)||!id(teamId)||!Number.isInteger(params.limit)||params.limit<1||params.limit>20||
+   params.before!==undefined&&(!Number.isSafeInteger(params.before)||params.before<1))fail('SPY_PAGE_INVALID');
+ const body=JSON.stringify({operation:'history',teamId,limit:params.limit,...(params.before!==undefined?{before:params.before}:{})});
+ const controller=new AbortController();let timer;
+ try{return await Promise.race([(async()=>{
+  let r;
+  if(game==='rk'){
+   const binding=env.SOSISKA_RK_MONITOR;if(!binding)fail('SPY_HISTORY_UNAVAILABLE',503);
+   const stub=binding.get(binding.idFromName('kingdom-monitor-v1'));
+   r=await stub.fetch('https://rk-monitor.internal',{method:'POST',headers:{'Content-Type':'application/json'},body,signal:controller.signal});
+  }else{
+   const secret=env.RM_AGENT_API_KEY;if(typeof secret!=='string'||secret.length<32)fail('SPY_HISTORY_UNAVAILABLE',503);
+   r=await fetcher('https://specnaz-royal-match-agent-stage1.specnaz-sosiska.workers.dev/v1/monitor',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body,signal:controller.signal,redirect:'manual'});
+  }
+  const d=await r.json();
+  if(!r.ok||d?.ok!==true||!Array.isArray(d.data?.records)||d.data.teamId!==undefined&&d.data.teamId!==teamId)fail('SPY_HISTORY_UNAVAILABLE',503);
+  return d.data;
+ })(),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Object.assign(Error('SPY_HISTORY_UNAVAILABLE'),{code:'SPY_HISTORY_UNAVAILABLE',status:503}));},12000);})]);}
+ finally{clearTimeout(timer);}
+}
+export function projectSpyPrivateRecord(record,game,teamId){
+ const s=record?.snapshot,t=s?.raw;
+ if(s?.teamId!==teamId||String(t?.TeamId)!==teamId||!Array.isArray(t?.Members))fail('SPY_HISTORY_INVALID',502);
+ // RM/RK monitors may already normalize Cup as Crown. Rebuild the same
+ // public allowlist; never pass through raw, changes, tournament or HelpCount.
+ const raw={...t,Status:0,TeamId:teamId,...(game==='rk'?{MinCup:t.MinCup??t.MinCrown,Members:t.Members.map(m=>({...m,Cup:m.Cup??m.Crown}))}:{})};
+ return {sequence:record.sequence,game,teamId,capturedAt:s.capturedAt,team:publicTeam(raw,game,teamId)};
+}
+export function createPublicSpyStore({storage,readTeam,readPrivateHistory,now=Date.now,setAlarm=async()=>{},deleteAlarm=async()=>{}}){
  const all=async()=>await storage.get('spy:watches')||{};
  const key=b=>b.game+':'+b.teamId;
  const recordKey=(k,n)=>'spy:record:'+k+':'+n;
+ const merged=readPrivateHistory&&createMergedSpyHistory({
+  readPrivate:readPrivateHistory,projectPrivate:projectSpyPrivateRecord,
+  readPublic:(game,teamId,n)=>storage.get(recordKey(game+':'+teamId,n)),
+  publicHead:async(game,teamId)=>(await storage.get('spy:meta:'+game+':'+teamId))?.head||0
+ });
  async function schedule(w){const due=Object.values(w).filter(x=>x.enabled).map(x=>x.nextDueAt);if(due.length)await setAlarm(Math.max(now()+1000,Math.min(...due)));else await deleteAlarm();}
  async function capture(w,k){
   const item=w[k];const team=await readTeam(item.game,item.teamId);
@@ -58,8 +95,9 @@ export function createPublicSpyStore({storage,readTeam,now=Date.now,setAlarm=asy
    if(w[k])w[k]={...w[k],enabled:false,publication:w[k].publication+1};await storage.put('spy:watches',w);await schedule(w);return {watching:false};
   }
   if(!w[k]?.enabled||b.publication!==undefined&&b.publication!==w[k].publication)fail('SPY_NOT_PUBLISHED',404);
-  if(b.operation==='member'){if(!id(b.userId))fail('SPY_MEMBER_INVALID');const meta=await storage.get('spy:meta:'+k)||{head:0};for(let n=meta.head;n>0;n--){const r=await storage.get(recordKey(k,n));if(r?.team.members.some(p=>p.id===b.userId))return {allowed:true};}fail('SPY_MEMBER_NOT_PUBLISHED',404);}
+  if(b.operation==='member'){if(!id(b.userId))fail('SPY_MEMBER_INVALID');if(merged)return merged.member(b,w[k]);const meta=await storage.get('spy:meta:'+k)||{head:0};for(let n=meta.head;n>0;n--){const r=await storage.get(recordKey(k,n));if(r?.team.members.some(p=>p.id===b.userId))return {allowed:true};}fail('SPY_MEMBER_NOT_PUBLISHED',404);}
   if(b.limit!==undefined&&(!Number.isInteger(b.limit)||b.limit<1||b.limit>20)||b.before!==undefined&&(!Number.isSafeInteger(b.before)||b.before<1))fail('SPY_PAGE_INVALID');
+  if(b.operation==='viewHistory'&&merged)return merged.page(b,w[k]);
   const meta=await storage.get('spy:meta:'+k)||{head:0};let n=Math.min(meta.head,b.before===undefined?meta.head:b.before-1);const records=[];
   for(;n>0&&records.length<(b.limit??10);n--){const r=await storage.get(recordKey(k,n));if(!r)fail('SPY_HISTORY_INCOMPLETE',502);records.push(b.operation==='viewHistory'?spyViewRecord(r,n>1?await storage.get(recordKey(k,n-1)):null):r);}
   return {watch:{...w[k],nextDueAt:undefined,enabled:undefined},records,nextBefore:n>0?records.at(-1).sequence:null};
