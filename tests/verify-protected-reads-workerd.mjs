@@ -10,12 +10,13 @@ const scriptPath=process.argv[3];if(!scriptPath)throw Error('Provide bundled Wor
 const persist=await mkdtemp(join(tmpdir(),'protected-reads-workerd-'));
 const secret='protected-read-runtime-session';
 const signed=(role='admin')=>{const p=Buffer.from(JSON.stringify({tg:'123',role,exp:Math.floor(Date.now()/1000)+600})).toString('base64url');return p+'.'+createHmac('sha256',secret).update(p).digest('base64url')};
-const headers=()=>({Origin:'https://antonsoloway.github.io',Authorization:'Bearer '+signed()});
+const headers=(role='admin')=>({Origin:'https://antonsoloway.github.io',Authorization:'Bearer '+signed(role)});
 let status='administrator',telegramCalls=0,mediaCalls=0,agentCalls=0,adminReads=0,registryReads=0;
 const members=Array.from({length:257},(_,i)=>({telegramId:String(123+i),name:'Fixture '+i,chatState:'В чате',avatarFileId:'fixture',memberships:[{team:'Fixture',game:'Royal Match',role:'Игрок'}]}));
 const team={name:'Fixture',game:'Royal Match',gameTeamId:'12345',status:'Активен',games:['Royal Match']};
-const options={rootPath:dirname(scriptPath),name:'protected-reads-fixture',modules:true,scriptPath,compatibilityDate:'2026-08-15',bindings:{SESSION_SECRET:secret,BOT_TOKEN:'fixture',TELEGRAM_CHAT_ID:'-1',GITHUB_TOKEN:'fixture',DATA_REPO:'fixture/data',FRONTEND_ORIGIN:'https://antonsoloway.github.io',RM_AGENT_API_KEY:'m'.repeat(40)},outboundService:async request=>{
+const options={rootPath:dirname(scriptPath),name:'protected-reads-fixture',modules:true,scriptPath,compatibilityDate:'2026-08-15',durableObjects:{SOSISKA_RK_MONITOR:{className:'SosiskaKingdomMonitor',useSQLite:true}},durableObjectsPersist:persist,bindings:{SESSION_SECRET:secret,BOT_TOKEN:'fixture',TELEGRAM_CHAT_ID:'-1',GITHUB_TOKEN:'fixture',DATA_REPO:'fixture/data',FRONTEND_ORIGIN:'https://antonsoloway.github.io',RM_AGENT_API_KEY:'m'.repeat(40)},outboundService:async request=>{
  const u=new URL(request.url);
+ if(u.pathname==='/api/internal/competition-index')return Response.json({ok:true,version:'competition-index-api-v1',results:[],generatedAt:new Date().toISOString()});
  if(u.hostname==='api.telegram.org'){telegramCalls++;return Response.json({ok:true,result:{status}})}
  if(u.hostname==='api.github.com'){
   if(u.pathname.includes('/media/')){mediaCalls++;return new Response(new Uint8Array([255,216,255]),{headers:{'Content-Type':'image/jpeg'}})}
@@ -41,6 +42,22 @@ try{
  status='member';assert.equal((await read('/admin-team-live?team=Fixture&game=Royal+Match')).status,403);
  status='administrator';assert.equal((await read('/project-mayak-media?asset=video',{...headers(),Origin:'https://evil.test'})).status,403);
  assert.equal((await read('/project-mayak-media?asset=video',{Origin:'https://antonsoloway.github.io',Authorization:'Bearer broken'})).status,401);
- const health=await read('/health',{});assert.equal((await health.json()).version,'1.46.0');
+ // Current member APIs versus unchanged admin gates, using real workerd/SQLite.
+ status='member';
+ assert.equal((await read('/battle-base',headers('member'))).status,200);
+ assert.equal((await read('/verify-battle-session',headers('member'))).status,200);
+ assert.equal((await read('/verify-admin-session',headers('member'))).status,403);
+ assert.equal((await read('/admin-battle-base',headers('member'))).status,403);
+ const manage=body=>mf.dispatchFetch('https://miniapp.test/admin-spy',{method:'POST',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await manage({operation:'watch',game:'rm',teamId:'12345'})).status,403);
+ status='administrator';const watch=await manage({operation:'watch',game:'rm',teamId:'12345',intervalMinutes:1});assert.equal(watch.status,200,await watch.clone().text());
+ status='member';const listing=await read('/spy',headers('member'));assert.equal(listing.status,200);assert.equal((await listing.json()).data.watches.length,1);
+ const snapshots=await read('/spy?game=rm&teamId=12345',headers('member'));assert.equal(snapshots.status,200);assert.equal((await snapshots.json()).data.records.length,1);
+ const file=await read('/spy?game=rm&teamId=12345&download=1',headers('member'));assert.equal((await file.json()).records.length,1);
+ status='left';for(const path of ['/spy','/battle-base','/verify-battle-session'])assert.equal((await read(path,headers('member'))).status,403);
+ status='administrator';assert.equal((await manage({operation:'unwatch',game:'rm',teamId:'12345'})).status,200);
+ status='member';assert.equal((await read('/spy?game=rm&teamId=12345',headers('member'))).status,404);
+ assert.equal((await read('/spy',{...headers('member'),Authorization:'Bearer forged'})).status,401);
+ const health=await read('/health',{});assert.equal((await health.json()).version,'1.47.0');
  console.log(JSON.stringify({workerd:'PASS',participants:257,protectedMedia:6,singleMembershipReadPerRequest:true,gameCache:true,demotionExitOriginTokenGuards:true,registryReads,adminReads,realNetworkCalls:0}));
 }finally{await mf?.dispose();await rm(persist,{recursive:true,force:true});}

@@ -204,7 +204,7 @@
     try { pathname = new URL(urlString).pathname; } catch (_) {}
     const isTeamLive=pathname === '/team-live' || pathname === '/admin-team-live';
     if (gasMode) {
-      if (isTeamLive || pathname === '/admin-agent' || pathname === '/admin-data' || pathname === '/admin-write' || pathname === '/admin-team-photo' || pathname === '/admin-battle-base') {
+      if (isTeamLive || (pathname === '/admin-agent' || pathname === '/admin-spy' || pathname === '/spy') || pathname === '/admin-data' || pathname === '/admin-write' || pathname === '/admin-team-photo' || (pathname === '/admin-battle-base' || pathname === '/battle-base')) {
         throw workerRequiredError();
       }
       return fallbackFor(urlString, init);
@@ -212,11 +212,11 @@
 
     const isAuth = pathname === '/auth';
     const isAdminData = pathname === '/admin-data';
-    const isBattleBase = pathname === '/admin-battle-base';
+    const isBattleBase = (pathname === '/admin-battle-base' || pathname === '/battle-base');
     const isAdminWrite = pathname === '/admin-write';
     const isProtectedMedia = pathname === '/project-mayak-media';
     const attempts = isAuth ? 2 : 1;
-    const timeoutMs = isTeamLive ? 60000 : pathname === '/admin-agent' ? 120000 : isAuth
+    const timeoutMs = isTeamLive ? 60000 : (pathname === '/admin-agent' || pathname === '/admin-spy' || pathname === '/spy') ? 120000 : isAuth
       ? AUTH_TIMEOUT_MS
       : isBattleBase
         ? BATTLE_BASE_TIMEOUT_MS
@@ -259,7 +259,7 @@
       }
     }
 
-    if (isTeamLive || pathname === '/admin-agent' || isAdminData || isAdminWrite || pathname === '/admin-team-photo' || pathname === '/admin-battle-base') {
+    if (isTeamLive || (pathname === '/admin-agent' || pathname === '/admin-spy' || pathname === '/spy') || isAdminData || isAdminWrite || pathname === '/admin-team-photo' || (pathname === '/admin-battle-base' || pathname === '/battle-base')) {
       throw lastError || workerRequiredError();
     }
     if (isAuth && relayAttempted && isTransientWorkerError(lastError)) {

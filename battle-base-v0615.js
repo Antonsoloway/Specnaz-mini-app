@@ -234,10 +234,10 @@
   });
   function render() {
     const app = window.RoyalAppV0600;
-    if (typeof app?.isChatAdmin !== 'function' || app.isChatAdmin() !== true) {
+    if ((typeof app?.isMember === 'function' ? app.isMember() !== true : app?.isChatAdmin?.() !== true)) {
       active = false;views.clear();results=[];lastMeta=null;requestSequence++;
       const target = panel();
-      if (target) target.innerHTML = '<h2>Доступ закрыт</h2><p>Раздел «База битв» доступен только администраторам чата.</p>';
+      if (target) target.innerHTML = '<h2>Доступ закрыт</h2><p>Для просмотра базы битв войдите в приложение.</p>';
       return;
     }
     active = true;

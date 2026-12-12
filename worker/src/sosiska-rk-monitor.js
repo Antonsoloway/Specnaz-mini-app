@@ -1,3 +1,4 @@
+import {createPublicSpyStore,readPublicTeam} from './public-spy.js';
 import {isFolderAction,performFolderAction} from './sosiska-watch-folders.js';
 // Dedicated Royal Kingdom observation store. No RM data, tokens or raw game packets.
 const RK_ORIGIN='https://specnaz-royal-kingdom-search-stage1.soloway3852.workers.dev';
@@ -130,11 +131,12 @@ export function createKingdomMonitor({storage,env,fetcher=fetch,now=Date.now,set
 export class SosiskaKingdomMonitor {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.tail=Promise.resolve();}
  serialize(fn){const next=this.tail.then(fn);this.tail=next.catch(()=>{});return next;}
+ publicService(){return createPublicSpyStore({storage:this.ctx.storage,readTeam:(game,id)=>readPublicTeam(this.env,game,id),setAlarm:t=>this.ctx.storage.setAlarm(t),deleteAlarm:()=>this.ctx.storage.deleteAlarm()});}
  service(){return createKingdomMonitor({storage:this.ctx.storage,env:this.env,setAlarm:t=>this.ctx.storage.setAlarm(t),
   deleteAlarm:()=>this.ctx.storage.deleteAlarm()});}
  fetch(request){return this.serialize(async()=>{
-  try{const body=await request.json();return json({ok:true,data:isFolderAction(body.operation)?await performFolderAction(this.ctx.storage,body):await this.service().perform(body)});}
-  catch(error){return json({ok:false,error:safeError(error),...(error.publicMessage?{message:error.publicMessage}:{})},error.status||502);}
+  try{const body=await request.json();return json({ok:true,data:body.publicSpy===true?await this.publicService().perform(body):isFolderAction(body.operation)?await performFolderAction(this.ctx.storage,body):await this.service().perform(body)});}
+  catch(error){return json({ok:false,error:/^SPY_[A-Z_]+$/.test(error.code||'')?error.code:safeError(error),...(error.publicMessage?{message:error.publicMessage}:{})},error.status||502);}
  });}
- alarm(){return this.serialize(()=>this.service().alarm());}
+ alarm(){return this.serialize(async()=>await this.ctx.storage.get('spy:mode')?this.publicService().alarm():this.service().alarm());}
 }

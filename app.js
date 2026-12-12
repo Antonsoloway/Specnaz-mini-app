@@ -195,8 +195,8 @@ function renderAuth(data) {
   setButtonsEnabled(true);
   const battleBaseTile = document.querySelector('[data-admin-only="battle-base"]');
   if (battleBaseTile) {
-    battleBaseTile.hidden = role.isChatAdmin !== true;
-    battleBaseTile.setAttribute('aria-hidden', String(role.isChatAdmin !== true));
+    battleBaseTile.hidden = false;
+    battleBaseTile.setAttribute('aria-hidden', 'false');
   }
   emitAppLifecycle('auth-ready', {
     access: true,
@@ -552,16 +552,12 @@ function renderPage(page) {
     panel.innerHTML = `<h2>${esc(role)}</h2><p>Доступ подтверждён.</p>${loaded}`; return;
   }
   if (page === 'battle-base') {
-    if (authState.role?.isChatAdmin !== true) {
-      setActiveNav('home');
-      panel.innerHTML = '<h2>Доступ закрыт</h2><p>Раздел «База битв» доступен только администраторам чата.</p>';
-      return;
-    }
     setActiveNav('home');
     if (window.RoyalBattleBaseV0615?.render) window.RoyalBattleBaseV0615.render();
     else panel.innerHTML = '<h2>База битв</h2><p>Раздел загружается. Попробуйте открыть его ещё раз.</p>';
     return;
   }
+  if (page === 'spy') { setActiveNav('home');window.RoyalSpy?.open?.();return; }
   if (page === 'profile') {
     const items = memberships.length ? memberships.map(m => `<li>${esc(m.team || 'Без команды')} — ${esc(m.role || 'Без роли')}</li>`).join('') : '<li>Командные роли не указаны</li>';
     panel.innerHTML = `<h2>Мой профиль</h2><p>Основная роль: <strong>${esc(role)}</strong></p><ul>${items}</ul>`; return;
@@ -588,11 +584,13 @@ if (/^0\.6\./.test(BUILD)) {
     fetchProtectedMediaObjectUrl: protectedMediaObjectUrl,
     releaseProtectedMedia,
     isChatAdmin: () => authState?.role?.isChatAdmin === true,
-    adminBattleBaseScope: () => authState?.role?.isChatAdmin === true ? String(sessionToken || '') : '',
+    isMember: () => !!sessionToken && !!authState,
+    memberSession: () => String(sessionToken || ''),
+    adminBattleBaseScope: () => authState ? String(sessionToken || '') : '',
     requestAdminBattleBase: async params => {
-      if (authState?.role?.isChatAdmin !== true || !sessionToken) throw new Error('ADMIN_REQUIRED');
+      if (!authState || !sessionToken) throw new Error('SESSION_MISSING');
       const query = params instanceof URLSearchParams ? params.toString() : new URLSearchParams(params || {}).toString();
-      const url = API_URL + '/admin-battle-base' + (query ? '?' + query : '');
+      const url = API_URL + '/battle-base' + (query ? '?' + query : '');
       const response = await fetch(url, {
         method: 'GET', mode: 'cors', cache: 'no-store',
         headers: { Authorization: 'Bearer ' + sessionToken }
