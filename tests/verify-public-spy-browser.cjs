@@ -53,7 +53,7 @@ const root=path.resolve(__dirname,'..');
    }
    return route.fulfill({status:200,contentType:'application/javascript',body:''});
   });
-  await page.goto('https://fixture.test/app-v0631.html');await page.waitForFunction(()=>document.getElementById('royalStartup').hidden);
+  await page.goto('https://fixture.test/app-v0632.html');await page.waitForFunction(()=>document.getElementById('royalStartup').hidden);
   const position=await page.evaluate(()=>{const tiles=[...document.querySelectorAll('.grid [data-page]')];const p=tiles.findIndex(x=>x.dataset.page==='projects');return tiles[p+1]?.dataset.page;});assert.equal(position,'spy');
   const image=page.locator('.spy-tile img');await image.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.spy-tile img').naturalWidth>0);
   assert.equal(await page.locator('[data-sosiska-open]').count(),0);
@@ -61,6 +61,7 @@ const root=path.resolve(__dirname,'..');
   await page.evaluate(()=>renderPage('home'));assert.equal(await page.locator('.spy-tile small').textContent(),'Отслеживание соперников');await page.locator('[data-page="spy"]').click();await page.waitForSelector('[data-spy-view]');
   for(const g of ['rm','rk']){
    if(g==='rk'){await page.locator('[data-sosiska-action="switch-game"][data-game="rk"]').click();}
+   assert.equal(await page.locator('[data-spy-view] [data-sosiska-search],[data-spy-view] [data-sosiska-filters]').count(),0);assert.doesNotMatch(await page.locator('[data-spy-view]').textContent(),/Команды не найдены/);
    await page.locator('[data-sosiska-action="team"]').first().click();await page.waitForFunction(()=>document.querySelector('[data-spy-view]')?.getAttribute('aria-busy')==='false'&&document.querySelector('[data-sosiska-period-overview]')?.textContent.includes('снимков: 3'));
    if(process.env.ROYAL_SPY_SCREENSHOT_DIR&&width===390)await page.locator('[data-sosiska-team-focus]').screenshot({path:path.join(process.env.ROYAL_SPY_SCREENSHOT_DIR,'spy-shared-'+g+'.png')});
    assert.equal(await page.locator('[data-spy-admin-host],[data-sosiska-interval],[data-sosiska-action="watch"],[data-sosiska-action="unwatch"],[data-sosiska-action="capture"],[data-sosiska-action="quick-watch"]').count(),0);
@@ -78,7 +79,7 @@ const root=path.resolve(__dirname,'..');
   // Exercise actual existing admin agent + injected public controls, not a copied form.
   published=false;role='admin';await page.evaluate(()=>{authState.role={code:'admin',isChatAdmin:true};});
   for(const game of ['rm','rk']){
-   await page.evaluate(g=>RoyalSosiska.open(g),game);await page.locator('[data-sosiska-action="team"]').first().click();await page.waitForSelector('[data-spy-admin-host] summary');
+   await page.evaluate(g=>RoyalSosiska.open(g),game);assert.equal(await page.locator('[data-sosiska-search]').count(),1);await page.locator('[data-sosiska-action="team"]').first().click();await page.waitForSelector('[data-spy-admin-host] summary');
    await page.locator('[data-spy-admin-host] summary').click();await page.locator('[data-spy-public-interval]').fill('1');await page.locator('[data-spy-control="watch"]').click();await page.waitForSelector('[data-spy-control="unwatch"]',{state:'attached'});
    assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).game,game);assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).intervalMinutes,1);
    await page.locator('[data-spy-admin-host] summary').click();await page.locator('[data-spy-control="unwatch"]').click();await page.waitForFunction(()=>document.querySelector('[data-spy-admin-host]').textContent.includes('Не опубликовано'));
