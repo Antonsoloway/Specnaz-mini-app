@@ -31,7 +31,7 @@ if(u.hostname.includes('workers.dev')||u.hostname==='royal-crm-api-relay.pages.d
 }
 return route.fulfill({status:200,contentType:'application/javascript',body:''});
 });
-const start=Date.now();await page.goto('https://fixture.test/app-v0631.html');
+const start=Date.now();await page.goto('https://fixture.test/app-v0632.html');
 if(scenario==='denied'){await page.waitForSelector('.gate-screen');assert.equal(await page.locator('[data-sosiska-open]').count(),0);}
 else{
  await page.waitForFunction(()=>document.getElementById('royalStartup').hidden,{},{timeout:15000});
