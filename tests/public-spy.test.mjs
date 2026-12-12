@@ -144,3 +144,25 @@ test('public profile GET without a content type reaches the actual JSON-only Sos
  const request=new Request('https://app.test/spy?view=sosiska&operation=profile&game=rm&teamId=123&userId=9',{headers:{Authorization:'Bearer member'}});
  const r=await handleSpyView(request,env,{},read,handler);assert.equal(r.status,200);const d=await r.json();assert.equal(d.data.userId,'9');assert.equal(d.data.stats.firstTryWins,'20');assert.equal(d.capabilities.ownerTeamMetrics,false);assert.equal(calls,1);
 });
+
+test('1001 private snapshots: fast latest, bounded resumable index, warm paging and forged-head denial',async()=>{
+ let reads=0;const head=1001,teamId='123',game='rm',now=Date.parse('2026-12-12T11:00:00.000Z');
+ const storageMap=new Map(),storage={get:async k=>storageMap.get(k),put:async(k,v)=>storageMap.set(k,structuredClone(v))};
+ const rawAt=n=>({sequence:n,snapshot:{teamId,capturedAt:new Date(now-(head-n+1)*60000).toISOString(),raw:{TeamId:teamId,TeamName:'Long archive',TeamLogo:3,Members:[{UserId:'9',Name:'Player',Level:n,Crown:n,HelpCount:999,token:'secret'}]}}});
+ const service=createPublicSpyStore({storage,now:()=>now,readTeam:async(g,id)=>publicTeam(raw(id),g,id),readPrivateHistory:async(g,id,{before,limit})=>{
+  reads++;assert.equal(g,game);assert.equal(id,teamId);
+  const end=Math.min(head,(before??Infinity)-1),records=Array.from({length:Math.min(end,limit)},(_,i)=>rawAt(end-i));
+  return {teamId,records,nextBefore:records.at(-1)?.sequence>1?records.at(-1).sequence:null};
+ }});
+ const op=(operation,params={})=>service.perform({operation,game,teamId,...params});
+ await op('watch',{intervalMinutes:60});
+ const latest=await op('latest');assert.equal(reads,1);assert.equal(latest.raw.TeamId,teamId);
+ reads=0;await assert.rejects(op('viewHistory',{limit:20,historyToken:'1:999999999999999:1'}),/SPY_PAGE_INVALID/);assert.equal(reads,1);
+ reads=0;await assert.rejects(op('viewHistory',{limit:20}),/SPY_HISTORY_PREPARING/);assert.equal(reads,40);
+ const beforeRetry=reads,first=await op('viewHistory',{limit:20});
+ assert.equal(first.records[0].sequence,1002);assert.equal(first.watch.startedAt,rawAt(1).snapshot.capturedAt);
+ assert.ok(reads-beforeRetry<16,'retry resumes already indexed pages');
+ const beforePage=reads,second=await op('viewHistory',{limit:20,before:first.nextBefore,historyToken:first.historyToken});
+ assert.equal(second.records[0].sequence,982);assert.equal(second.historyToken,first.historyToken);assert.ok(reads-beforePage<=2,'warm page does not rebuild index');
+ assert.doesNotMatch(JSON.stringify(first),/HelpCount|secret/);
+});

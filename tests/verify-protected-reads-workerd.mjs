@@ -62,6 +62,6 @@ try{
  status='administrator';assert.equal((await manage({operation:'unwatch',game:'rm',teamId:'12345'})).status,200);
  status='member';assert.equal((await read('/spy?game=rm&teamId=12345',headers('member'))).status,404);
  assert.equal((await read('/spy',{...headers('member'),Authorization:'Bearer forged'})).status,401);
- const health=await read('/health',{});assert.equal((await health.json()).version,'1.48.0');
+ const health=await read('/health',{});assert.equal((await health.json()).version,'1.49.0');
  console.log(JSON.stringify({workerd:'PASS',participants:257,protectedMedia:6,singleMembershipReadPerRequest:true,gameCache:true,demotionExitOriginTokenGuards:true,registryReads,adminReads,realNetworkCalls:0}));
 }finally{await mf?.dispose();await rm(persist,{recursive:true,force:true});}

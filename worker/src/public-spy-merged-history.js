@@ -13,9 +13,9 @@ export function createMergedSpyHistory({readPrivate,readPublic,publicHead,projec
   const key=game+':'+teamId+':'+publication;
   let s=states.get(key);
   if(s)states.delete(key);
-  else s={private:[],public:[],members:new Set(),indices:new Map()};
+  else s={private:[],public:[],members:new Set(),indices:new Map(),knownPrivateHead:0};
   states.set(key,s);
-  while(states.size>4)states.delete(states.keys().next().value);
+  while(states.size>8)states.delete(states.keys().next().value);
   return s;
  }
  function validate(r,sequence,game,teamId){
@@ -40,8 +40,9 @@ export function createMergedSpyHistory({readPrivate,readPublic,publicHead,projec
  }
  async function build(b,watch){
   const {game,teamId}=b,s=stateFor(game,teamId,watch.publication);
-  const deadline=clock()+12000;
-  const checkBudget=()=>{if(clock()>deadline)fail('SPY_HISTORY_PREPARING',503);};
+  const deadline=clock()+8000;let privateReads=0;
+  const checkBudget=()=>{if(clock()>deadline||privateReads>=40)fail('SPY_HISTORY_PREPARING',503);};
+  const fetchPrivate=async params=>{checkBudget();privateReads++;return readPrivate(game,teamId,params);};
   let ph,uh,first;
   const actualPublic=await publicHead(game,teamId);
   if(!validHead(actualPublic))fail('SPY_HISTORY_INVALID');
@@ -51,28 +52,37 @@ export function createMergedSpyHistory({readPrivate,readPublic,publicHead,projec
    if(![generation,p,u].every(validHead)||u>actualPublic)fail('SPY_PAGE_INVALID',400);
    if(generation!==watch.publication)fail('SPY_NOT_PUBLISHED',404);
    ph=p;uh=u;
+   // Reject invented future source heads before indexing any arbitrary range.
+   if(ph>s.knownPrivateHead){
+    const latest=await fetchPrivate({limit:1}),head=latest?.records?.[0]?.sequence??0;
+    privatePage(latest,game,teamId,head,1);
+    if(head<s.private.length)fail('SPY_HISTORY_CHANGED');
+    s.knownPrivateHead=head;
+    if(ph>head)fail('SPY_PAGE_INVALID',400);
+   }
   }else{
-   const page=await readPrivate(game,teamId,{limit:pageSize});
+   const page=await fetchPrivate({limit:pageSize});
    ph=page?.records?.[0]?.sequence??0;uh=actualPublic;
    first=privatePage(page,game,teamId,ph);
    // If an upstream archive has been reset, fail rather than reuse a
    // previously indexed player or present an incomplete timeline.
    if(ph<s.private.length||uh<s.public.length)fail('SPY_HISTORY_CHANGED');
+   s.knownPrivateHead=ph;
   }
   const token=[watch.publication,ph,uh].join(':');
   if(s.indices.has(token))return {s,index:s.indices.get(token),token};
   if(first)for(const r of first)remember(s,'private',r);
   for(let n=ph;n>0;){
-   checkBudget();
    if(s.private[n-1]){n--;continue;}
+   checkBudget();
    const limit=Math.min(pageSize,n);
-   const page=await readPrivate(game,teamId,{before:n+1,limit});
+   const page=await fetchPrivate({before:n+1,limit});
    for(const r of privatePage(page,game,teamId,n,limit))remember(s,'private',r);
    n-=limit;
   }
   for(let n=uh;n>0;){
-   checkBudget();
    if(s.public[n-1]){n--;continue;}
+   if(clock()>deadline)fail('SPY_HISTORY_PREPARING',503);
    const ids=Array.from({length:Math.min(pageSize,n)},(_,i)=>n-i);
    const rows=await Promise.all(ids.map(i=>readPublic(game,teamId,i)));
    rows.forEach((r,i)=>remember(s,'public',validate(r,ids[i],game,teamId)));
@@ -127,11 +137,19 @@ export function createMergedSpyHistory({readPrivate,readPublic,publicHead,projec
    lastSuccessAt:index.length?new Date(index.at(-1).at).toISOString():watch.lastSuccessAt};
   return {watch:mergedWatch,records,historyToken:token,nextBefore:start>0?records.at(-1).sequence:null};
  }
+ async function latest(b){
+  const {game,teamId}=b;
+  const [p,head]=await Promise.all([readPrivate(game,teamId,{limit:1}),publicHead(game,teamId)]);
+  const privateRecord=privatePage(p,game,teamId,undefined,1)[0];
+  const publicRecord=head?validate(await readPublic(game,teamId,head),head,game,teamId):null;
+  const chosen=!publicRecord||privateRecord&&Date.parse(privateRecord.capturedAt)>=Date.parse(publicRecord.capturedAt)?privateRecord:publicRecord;
+  return chosen?spyViewRecord({...chosen,sequence:1},null).snapshot.raw:null;
+ }
  async function member(b,watch){
   // No caller-provided history token for membership authorization.
   const {s}=await build({...b,historyToken:undefined},watch);
   if(!s.members.has(b.userId))fail('SPY_MEMBER_NOT_PUBLISHED',404);
   return {allowed:true};
  }
- return {page,member};
+ return {page,member,latest};
 }

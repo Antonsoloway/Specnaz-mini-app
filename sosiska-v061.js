@@ -779,9 +779,9 @@
         if(e!==epoch||!opened||version!==watchDetailsEpoch)return;
         if(w.teamName&&w.teamLogo)continue;
         try{
-          const data=await api('history',{teamId:w.teamId,limit:1},e);
+          const data=publicMode?await api('team',{teamId:w.teamId},e):await api('history',{teamId:w.teamId,limit:1},e);
           if(e!==epoch||!opened||version!==watchDetailsEpoch)return;
-          const raw=data.records?.[0]?.snapshot?.raw;
+          const raw=publicMode?data:data.records?.[0]?.snapshot?.raw;
           if(raw?.TeamId!==w.teamId)continue;
           w.teamName=raw.TeamName;w.teamLogo=emblemLogo(raw);
           if(game==='rm')window.RoyalTeamEmblems?.remember(w.teamId,w.teamLogo);

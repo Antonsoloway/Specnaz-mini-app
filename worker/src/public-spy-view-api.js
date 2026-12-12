@@ -12,8 +12,8 @@ export async function handleSpyView(request,env,headers,call,profileHandler=prof
  const teamIds=p.has('teamIds')?JSON.parse(p.get('teamIds')):null;
  if(teamIds&&(!Array.isArray(teamIds)||teamIds.length<2||teamIds.length>5||new Set(teamIds).size!==teamIds.length))fail('SPY_TEAM_INVALID');
  const ids=teamIds||(teamId?[teamId]:[]);if(!ids.length&&!(operation==='analysisStatus'&&/^[a-f0-9-]{36}$/.test(p.get('jobId')||'')))fail('SPY_TEAM_INVALID');
- for(const id of ids)await read({operation:'history',teamId:id,limit:1});
- if(operation==='team'){const h=await read({operation:'viewHistory',teamId,limit:1});if(!h.records.length)fail('SPY_SNAPSHOT_UNAVAILABLE',503);return json(h.records[0].snapshot.raw);}
+ if(['analysis','analysisStatus','analysisTimeline','prepareExport'].includes(operation))for(const id of ids)await read({operation:'history',teamId:id,limit:1});
+ if(operation==='team'){const h=await read({operation:'latest',teamId});if(!h.raw)fail('SPY_SNAPSHOT_UNAVAILABLE',503);return json(h.raw);}
  if(operation==='history')return json(await read({operation:'viewHistory',teamId,limit:Math.min(20,Number(p.get('limit')||20)),...(p.has('before')?{before:Number(p.get('before'))}:{}),...(p.has('historyToken')?{historyToken:p.get('historyToken')}:{})}));
  if(operation==='profile'){
   const userId=p.get('userId');await read({operation:'member',teamId,userId});

@@ -74,10 +74,10 @@ export function createPublicSpyStore({storage,readTeam,readPrivateHistory,now=Da
   const at=new Date(Math.max(now(),Date.parse(meta.lastAt||'')+1||0)).toISOString();
   const record={sequence:n,game:item.game,teamId:item.teamId,capturedAt:at,team};
   await storage.put(recordKey(k,n),record);await storage.put('spy:meta:'+k,{head:n,lastAt:at});
-  w[k]={...item,teamName:team.name,lastSuccessAt:at,lastError:null,nextDueAt:now()+item.intervalMinutes*60000};
+  w[k]={...item,teamName:team.name,teamLogo:team.metadata?.logo??null,lastSuccessAt:at,lastError:null,nextDueAt:now()+item.intervalMinutes*60000};
  }
  async function perform(b){
-  if(!['list','watch','unwatch','history','viewHistory','member'].includes(b.operation))fail('SPY_OPERATION_INVALID');
+  if(!['list','watch','unwatch','history','viewHistory','member','latest'].includes(b.operation))fail('SPY_OPERATION_INVALID');
   if(b.game!==undefined&&!['rm','rk'].includes(b.game))fail('SPY_GAME_INVALID');
   const w=await all();
   if(b.operation==='list')return {watches:Object.values(w).filter(x=>x.enabled&&(!b.game||x.game===b.game)).map(({nextDueAt,enabled,...x})=>x)};
@@ -95,6 +95,13 @@ export function createPublicSpyStore({storage,readTeam,readPrivateHistory,now=Da
    if(w[k])w[k]={...w[k],enabled:false,publication:w[k].publication+1};await storage.put('spy:watches',w);await schedule(w);return {watching:false};
   }
   if(!w[k]?.enabled||b.publication!==undefined&&b.publication!==w[k].publication)fail('SPY_NOT_PUBLISHED',404);
+  if(b.operation==='latest'){
+   if(merged)return {raw:await merged.latest(b)};
+   const meta=await storage.get('spy:meta:'+k)||{head:0};
+   if(!meta.head)return {raw:null};
+   const r=await storage.get(recordKey(k,meta.head));if(!r)fail('SPY_HISTORY_INCOMPLETE',502);
+   return {raw:spyViewRecord(r,null).snapshot.raw};
+  }
   if(b.operation==='member'){if(!id(b.userId))fail('SPY_MEMBER_INVALID');if(merged)return merged.member(b,w[k]);const meta=await storage.get('spy:meta:'+k)||{head:0};for(let n=meta.head;n>0;n--){const r=await storage.get(recordKey(k,n));if(r?.team.members.some(p=>p.id===b.userId))return {allowed:true};}fail('SPY_MEMBER_NOT_PUBLISHED',404);}
   if(b.limit!==undefined&&(!Number.isInteger(b.limit)||b.limit<1||b.limit>20)||b.before!==undefined&&(!Number.isSafeInteger(b.before)||b.before<1))fail('SPY_PAGE_INVALID');
   if(b.operation==='viewHistory'&&merged)return merged.page(b,w[k]);
