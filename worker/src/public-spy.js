@@ -29,7 +29,7 @@ export function createPublicSpyStore({storage,readTeam,now=Date.now,setAlarm=asy
  const all=async()=>await storage.get('spy:watches')||{};
  const key=b=>b.game+':'+b.teamId;
  const recordKey=(k,n)=>'spy:record:'+k+':'+n;
- async function schedule(w){const due=Object.values(w).filter(x=>x.enabled).map(x=>x.nextDueAt);if(due.length)await setAlarm(Math.max(now()+60000,Math.min(...due)));else await deleteAlarm();}
+ async function schedule(w){const due=Object.values(w).filter(x=>x.enabled).map(x=>x.nextDueAt);if(due.length)await setAlarm(Math.max(now()+1000,Math.min(...due)));else await deleteAlarm();}
  async function capture(w,k){
   const item=w[k];const team=await readTeam(item.game,item.teamId);
   const meta=await storage.get('spy:meta:'+k)||{head:0};const n=meta.head+1;

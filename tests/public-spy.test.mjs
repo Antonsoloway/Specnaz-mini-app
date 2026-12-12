@@ -55,3 +55,10 @@ test('download traverses all pages and publication is rechecked before streaming
  const r=await api(request('/spy?game=rm&teamId=123&download=1','member'),env);assert.equal(r.status,200);assert.match(r.headers.get('Content-Disposition'),/attachment/);assert.equal((await r.json()).records.length,23);
  const revoked=await api(request('/spy?game=rm&teamId=123&download=1','member'),env);await f.service.perform({operation:'unwatch',game:'rm',teamId:'123'});await assert.rejects(revoked.json());
 });
+
+test('due public teams beyond one bounded batch resume without an extra minute delay',async()=>{
+ const f=fixture();for(let n=1;n<=6;n++)await f.service.perform({operation:'watch',game:'rm',teamId:String(n),intervalMinutes:1});
+ const firstDue=f.alarm;f.advance(60000);await f.service.alarm();assert.equal(f.reads,10);assert.equal(f.alarm,firstDue+1000);
+ f.advance(1000);await f.service.alarm();assert.equal(f.reads,12);
+ for(let n=1;n<=6;n++)assert.equal((await f.service.perform({operation:'history',game:'rm',teamId:String(n)})).records.length,2);
+});
