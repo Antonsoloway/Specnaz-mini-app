@@ -8,7 +8,7 @@ const root=path.resolve(__dirname,'..');
   const watch={game:'rm',teamId:'123',teamName:'Public <Team>',intervalMinutes:60,lastSuccessAt:'2026-12-12T09:00:00Z',publication:1};
   const record={sequence:1,game:'rm',teamId:'123',capturedAt:watch.lastSuccessAt,team:{name:watch.teamName,members:[{id:'9',name:'Player <safe>',level:100,score:8}]}};
   page.on('pageerror',e=>errors.push(e.message));
-  await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture-only',initDataUnsafe:{user:{id:123456,first_name:'Fixture'}},ready(){},expand(){},onEvent(){},offEvent(){},CloudStorage:{getItem(k,cb){cb(null,null)},setItem(k,v,cb){cb(null,true)}}}}});
+  await page.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture-only',initDataUnsafe:{user:{id:123456,first_name:'Fixture',allows_write_to_pm:true}},ready(){},expand(){},onEvent(){},offEvent(){},CloudStorage:{getItem(k,cb){cb(null,null)},setItem(k,v,cb){cb(null,true)}}}}});
   await page.route('**/*',async route=>{
    const u=new URL(route.request().url());
    if(u.hostname==='fixture.test'){
@@ -18,7 +18,7 @@ const root=path.resolve(__dirname,'..');
     let d={ok:true},status=200;const body=route.request().postDataJSON?.()||{};
     if(u.pathname==='/auth')d={ok:true,access:true,session:'fixture-member',user:{telegramId:'123456',crmName:'Fixture'},role:{code:'member',title:'Участник',isChatAdmin:false},memberships:[]};
     if(u.pathname==='/snapshot')d={ok:true,snapshot:{participants:[{telegramId:'123456',name:'Fixture',memberships:[]}],teams:[],specnazHistory:{sections:[]}}};
-    if(u.pathname==='/participant-role')d={ok:true,isChatAdmin:false};
+    if(u.pathname==='/participant-role')d={ok:true,isChatAdmin:role==='admin'};
     if(u.pathname==='/battle-base')d={ok:true,results:[],pagination:{total:0,hasMore:false}};
     if(u.pathname==='/admin-spy'){
      publicOps.push(body);if(role!=='admin'){status=403;d={ok:false};}else{
