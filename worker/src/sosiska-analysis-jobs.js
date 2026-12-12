@@ -158,7 +158,7 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
   return {start:(teamId,teamIds,ownerMetrics)=>serial(()=>start(teamId,teamIds,ownerMetrics)),status,timeline,step:()=>serial(step)};
 }
 export class SosiskaAnalysisJobs {
-  constructor(ctx,env,fetchAgent=fetch,analyze=requestSosiskaAnalysis){this.ctx=ctx;this.jobs=createAnalysisJobs({storage:ctx.storage,env,analyze,fetchAgent:async(url,opts)=>{
+  constructor(ctx,env,fetchAgent=fetch,analyze=requestSosiskaAnalysis){this.ctx=ctx;this.jobs=createAnalysisJobs({storage:ctx.storage,env,analyze:async args=>analyze(await ctx.storage.get('spy:analysis-game')==='rk'?{...args,task:'Это игра Royal Kingdom (RK). Поле Crown означает кубки Cup, а не короны. Не применяй расписание RM. '+args.task}:args),fetchAgent:async(url,opts)=>{
     const game=await ctx.storage.get('spy:analysis-game');if(!game)return fetchAgent(url,opts);
     const b=JSON.parse(opts.body);if(b.operation!=='history')throw Error('ANALYSIS_INVALID');
     const stub=env.SOSISKA_RK_MONITOR.get(env.SOSISKA_RK_MONITOR.idFromName('spy-public-v1'));

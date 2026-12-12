@@ -77,3 +77,16 @@ test('Sosiska view analysis uses a separate public job namespace and checks ever
  env.SOSISKA_ANALYSIS={idFromName:n=>{assert.equal(n,'spy-analysis-rm-v1');return n;},get:()=>({fetch:async(_u,o)=>{calls++;assert.equal(o.headers['X-Sosiska-Public-Game'],'rm');return Response.json({ok:true,data:{available:true,teams:[{teamId:'999'}]}});}})};
  const r=await api(request('/spy?view=sosiska&game=rm&teamId=123&operation=analysisStatus','member'),env);assert.equal(calls,1);assert.equal(r.status,404);
 });
+test('public AI jobs survive restart and read only public snapshots with RK metric meaning',async()=>{
+ const {SosiskaAnalysisJobs}=await import('../worker/src/sosiska-analysis-jobs.js');
+ const f=fixture();await f.service.perform({operation:'watch',game:'rk',teamId:'123'});const jobsMap=new Map();let reads=0,analyses=0;
+ const ctx={storage:{get:async k=>jobsMap.get(k),put:async(k,v)=>jobsMap.set(k,structuredClone(v)),setAlarm:async()=>{},deleteAlarm:async()=>{}}};
+ const env={SOSISKA_GROQ_KEY:'fixture',SOSISKA_RK_MONITOR:{idFromName:n=>{assert.equal(n,'spy-public-v1');return n;},get:()=>({fetch:async(_u,o)=>{const b=JSON.parse(o.body);assert.equal(b.publicSpy,true);assert.equal(b.game,'rk');assert.equal(b.operation,'viewHistory');reads++;return Response.json({ok:true,data:await f.service.perform(b)});}})}};
+ const ai=async a=>{analyses++;assert.equal(a.ownerMetrics,false);assert.match(a.task,/Royal Kingdom/);assert.doesNotMatch(JSON.stringify(a.input),/HelpCount|ownerSecret|token/);return {text:'Fixture report',model:'fixture'};};
+ const forbidden=async()=>{throw Error('Private agent must not be called');};let job=new SosiskaAnalysisJobs(ctx,env,forbidden,ai);
+ const req=b=>new Request('https://internal',{method:'POST',headers:{'X-Sosiska-Public-Game':'rk'},body:JSON.stringify(b)});
+ const started=await (await job.fetch(req({operation:'start',teamId:'123'}))).json();assert.equal(started.ok,true);
+ job=new SosiskaAnalysisJobs(ctx,env,forbidden,ai);
+ for(let i=0;i<12;i++){await job.alarm();const s=await job.jobs.status(started.data.jobId);if(s.state==='done')break;assert.notEqual(s.state,'failed');}
+ const done=await job.jobs.status(started.data.jobId);assert.equal(done.state,'done');assert.equal(done.teams[0].count,1);assert.ok(reads>0&&analyses>0);assert.deepEqual(f.map.get('rk:watches:v1'),{123:{private:true}});
+});
