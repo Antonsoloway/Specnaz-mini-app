@@ -1,3 +1,4 @@
+import {createSharedHistoryReader} from './public-spy-shared-history.js';
 import {createPublicSpyStore,readPublicTeam} from './public-spy.js';
 import {isFolderAction,performFolderAction} from './sosiska-watch-folders.js';
 // Dedicated Royal Kingdom observation store. No RM data, tokens or raw game packets.
@@ -131,7 +132,7 @@ export function createKingdomMonitor({storage,env,fetcher=fetch,now=Date.now,set
 export class SosiskaKingdomMonitor {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.tail=Promise.resolve();}
  serialize(fn){const next=this.tail.then(fn);this.tail=next.catch(()=>{});return next;}
- publicService(){return createPublicSpyStore({storage:this.ctx.storage,readTeam:(game,id)=>readPublicTeam(this.env,game,id),setAlarm:t=>this.ctx.storage.setAlarm(t),deleteAlarm:()=>this.ctx.storage.deleteAlarm()});}
+ publicService(){return createPublicSpyStore({storage:this.ctx.storage,readArchive:createSharedHistoryReader(this.env),readTeam:(game,id)=>readPublicTeam(this.env,game,id),setAlarm:t=>this.ctx.storage.setAlarm(t),deleteAlarm:()=>this.ctx.storage.deleteAlarm()});}
  service(){return createKingdomMonitor({storage:this.ctx.storage,env:this.env,setAlarm:t=>this.ctx.storage.setAlarm(t),
   deleteAlarm:()=>this.ctx.storage.deleteAlarm()});}
  fetch(request){return this.serialize(async()=>{

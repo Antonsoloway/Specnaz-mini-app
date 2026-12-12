@@ -162,7 +162,9 @@ export class SosiskaAnalysisJobs {
     const game=await ctx.storage.get('spy:analysis-game');if(!game)return fetchAgent(url,opts);
     const b=JSON.parse(opts.body);if(b.operation!=='history')throw Error('ANALYSIS_INVALID');
     const stub=env.SOSISKA_RK_MONITOR.get(env.SOSISKA_RK_MONITOR.idFromName('spy-public-v1'));
-    return stub.fetch('https://spy.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,operation:'viewHistory',publicSpy:true,game})});
+    const active=await ctx.storage.get('analysis:active'),key='spy:analysis-source:'+active+':'+b.teamId,source=b.before!==undefined?await ctx.storage.get(key):null;
+    const r=await stub.fetch('https://spy.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,operation:'viewHistory',publicSpy:true,game,...(source?{archiveSource:source}:{})})});
+    if(b.before===undefined){const d=await r.clone().json();if(d.ok&&d.data.watch.archiveSource)await ctx.storage.put(key,d.data.watch.archiveSource);}return r;
   }});}
   async fetch(request){try{const game=request.headers.get('X-Sosiska-Public-Game');if(game){if(!['rm','rk'].includes(game))throw Error('ANALYSIS_INVALID');const old=await this.ctx.storage.get('spy:analysis-game');if(old&&old!==game)throw Error('ANALYSIS_INVALID');await this.ctx.storage.put('spy:analysis-game',game);}const b=await request.json();const data=b.operation==='start'?await this.jobs.start(b.teamId,b.teamIds,request.headers.get('X-Sosiska-Metrics-Scope')==='owner'):b.operation==='status'?await this.jobs.status(b.jobId,b.teamId,b.teamIds):b.operation==='timeline'?await this.jobs.timeline(b.jobId,b.teamId,b.before,b.limit):null;if(!data)return json({ok:false,error:'ANALYSIS_INVALID'},400);return json({ok:true,data});}catch(e){return json({ok:false,error:safeError(e)},503);}}
   async alarm(){await this.jobs.step();}

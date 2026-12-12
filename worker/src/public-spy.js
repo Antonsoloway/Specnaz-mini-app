@@ -1,5 +1,5 @@
 import {spyViewRecord} from './public-spy-view.js';
-// Independent public observations. No private watch history or owner-only metrics.
+// Explicit publication gate. Selected teams expose their full standard archive; owner metrics stay private.
 const id=v=>typeof v==='string'&&/^[1-9]\d{0,18}$/.test(v)&&BigInt(v)<=9223372036854775807n;
 const num=v=>Number.isSafeInteger(v)&&v>=0?v:null;
 const text=(v,n=160)=>String(v??'').slice(0,n);
@@ -26,7 +26,7 @@ export async function readPublicTeam(env,game,teamId,fetcher=fetch){
   })(),new Promise((_,reject)=>{timer=setTimeout(()=>{c.abort();reject(Object.assign(new Error('SPY_AGENT_TIMEOUT'),{code:'SPY_AGENT_TIMEOUT',status:504}));},15000);})]);
  }finally{clearTimeout(timer);}
 }
-export function createPublicSpyStore({storage,readTeam,now=Date.now,setAlarm=async()=>{},deleteAlarm=async()=>{}}){
+export function createPublicSpyStore({storage,readTeam,now=Date.now,setAlarm=async()=>{},deleteAlarm=async()=>{},readArchive=async()=>null}){
  const all=async()=>await storage.get('spy:watches')||{};
  const key=b=>b.game+':'+b.teamId;
  const recordKey=(k,n)=>'spy:record:'+k+':'+n;
@@ -58,11 +58,23 @@ export function createPublicSpyStore({storage,readTeam,now=Date.now,setAlarm=asy
    if(w[k])w[k]={...w[k],enabled:false,publication:w[k].publication+1};await storage.put('spy:watches',w);await schedule(w);return {watching:false};
   }
   if(!w[k]?.enabled||b.publication!==undefined&&b.publication!==w[k].publication)fail('SPY_NOT_PUBLISHED',404);
+  if(b.limit!==undefined&&(!Number.isInteger(b.limit)||b.limit<1||b.limit>20)||b.before!==undefined&&(!Number.isSafeInteger(b.before)||b.before<1))fail('SPY_PAGE_INVALID');
+  const shared=await readArchive(b.game,b.teamId,{limit:b.operation==='member'?20:(b.limit??10),...(b.before!==undefined?{before:b.before}:{})});
+  if(shared){
+   if(b.archiveSource&&b.archiveSource!=='sosiska')fail('SPY_HISTORY_SOURCE_CHANGED',409);
+   if(b.operation==='member'){
+    if(!id(b.userId))fail('SPY_MEMBER_INVALID');let page=shared;
+    for(;;){if(page.records.some(r=>r.projected.team.members.some(m=>m.id===b.userId)))return {allowed:true};if(!page.nextBefore)fail('SPY_MEMBER_NOT_PUBLISHED',404);page=await readArchive(b.game,b.teamId,{limit:20,before:page.nextBefore});if(!page)fail('SPY_SHARED_HISTORY_UNAVAILABLE',503);}
+   }
+   const first=shared.records[0]?.projected;
+   return {watch:{...w[k],archiveSource:'sosiska',...(first?{teamName:first.team.name,lastSuccessAt:first.capturedAt}:{}),nextDueAt:undefined,enabled:undefined},records:shared.records.map(r=>b.operation==='viewHistory'?r.view:r.projected),nextBefore:shared.nextBefore};
+  }
+  if(b.archiveSource&&b.archiveSource!=='public')fail('SPY_HISTORY_SOURCE_CHANGED',409);
   if(b.operation==='member'){if(!id(b.userId))fail('SPY_MEMBER_INVALID');const meta=await storage.get('spy:meta:'+k)||{head:0};for(let n=meta.head;n>0;n--){const r=await storage.get(recordKey(k,n));if(r?.team.members.some(p=>p.id===b.userId))return {allowed:true};}fail('SPY_MEMBER_NOT_PUBLISHED',404);}
   if(b.limit!==undefined&&(!Number.isInteger(b.limit)||b.limit<1||b.limit>20)||b.before!==undefined&&(!Number.isSafeInteger(b.before)||b.before<1))fail('SPY_PAGE_INVALID');
   const meta=await storage.get('spy:meta:'+k)||{head:0};let n=Math.min(meta.head,b.before===undefined?meta.head:b.before-1);const records=[];
   for(;n>0&&records.length<(b.limit??10);n--){const r=await storage.get(recordKey(k,n));if(!r)fail('SPY_HISTORY_INCOMPLETE',502);records.push(b.operation==='viewHistory'?spyViewRecord(r,n>1?await storage.get(recordKey(k,n-1)):null):r);}
-  return {watch:{...w[k],nextDueAt:undefined,enabled:undefined},records,nextBefore:n>0?records.at(-1).sequence:null};
+  return {watch:{...w[k],archiveSource:'public',nextDueAt:undefined,enabled:undefined},records,nextBefore:n>0?records.at(-1).sequence:null};
  }
  async function alarm(){
   const w=await all();for(const item of Object.values(w).filter(x=>x.enabled&&x.nextDueAt<=now()).sort((a,b)=>a.nextDueAt-b.nextDueAt).slice(0,4)){

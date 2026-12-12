@@ -26,7 +26,7 @@ export function createPublicSpyApi({member=getProtectedReadContext,admin=authori
      if(!started){started=true;c.enqueue(enc.encode(JSON.stringify({game:b.game,teamId:b.teamId,teamName:data.watch.teamName}).slice(0,-1)+',"records":['));return;}
      if(done){c.enqueue(enc.encode(']}'));c.close();return;}
      // Recheck publication on every page, including the first page after headers.
-     current=await call({...b,publication,...(current===data?{}:{before:current.nextBefore})});
+     current=await call({...b,publication,archiveSource:data.watch.archiveSource,...(current===data?{}:{before:current.nextBefore})});
      for(const record of current.records){c.enqueue(enc.encode((first?'':',')+JSON.stringify(record)));first=false;}
      done=!current.nextBefore;if(done){c.enqueue(enc.encode(']}'));c.close();}
     }catch(e){c.error(e);}}});
