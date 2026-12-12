@@ -1,7 +1,7 @@
 name = "royal-crm-miniapp-api"
 account_id = "0dd3beb421783a043d0327ac771a3f1a"
 keep_vars = true
-main = "src/entry-v1470.js"
+main = "src/entry-v1480.js"
 compatibility_date = "2026-08-15"
 
 # Fail closed before ordinary Wrangler deploys, including dry-runs.
