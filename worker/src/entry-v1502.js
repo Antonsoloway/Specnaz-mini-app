@@ -1,0 +1,3 @@
+import currentWorker from './entry-v1501.js';
+export {SosiskaAnalysisJobs,SosiskaKingdomAnalysisJobs,SosiskaKingdomMonitor} from './entry-v1501.js';
+export default {async fetch(request,env,ctx){const r=await currentWorker.fetch(request,env,ctx);if(new URL(request.url).pathname==='/health'&&request.method==='GET'){const d=await r.json(),h=new Headers(r.headers);h.delete('content-length');return Response.json({...d,version:'1.50.2',authRequestIsolation:'v1'},{status:r.status,headers:h});}return r;}};

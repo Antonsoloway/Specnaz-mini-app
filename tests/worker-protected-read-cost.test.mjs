@@ -124,12 +124,12 @@ test('complete protected-read pipeline is bounded and keeps access decisions',as
   hidden=true;old=before();assert.equal((await read('/team-live?team=Fixture&game=Royal+Match',freshEnv())).status,404);assert.equal(diff(old).agent,0);hidden=false;
   duplicate=true;assert.equal((await read('/team-live?team=Fixture&game=Royal+Match',freshEnv())).status,404);duplicate=false;
  });
- await t.test('simultaneous reads share only an in-flight membership check; next request checks again',async()=>{
+ await t.test('simultaneous reads isolate membership checks; next request checks again',async()=>{
   const env=freshEnv();let release;telegramGate=new Promise(r=>{release=r});const old=before();
   const requests=Array.from({length:6},()=>read('/project-mayak-media?asset=leaderboard-team',env));
-  await new Promise(r=>setTimeout(r,20));assert.equal(diff(old).telegram,1);telegramGate=null;release();
+  await new Promise(r=>setTimeout(r,20));assert.equal(diff(old).telegram,6);telegramGate=null;release();
   const responses=await Promise.all(requests);for(const r of responses){assert.equal(r.status,200);await r.arrayBuffer()}
-  assert.equal(diff(old).sign,6);assert.equal(diff(old).snapshot,1);
+  assert.equal(diff(old).sign,6);assert.ok(diff(old).snapshot>=1 && diff(old).snapshot<=6);
   const next=before();actorStatus='left';assert.equal((await read('/project-mayak-media?asset=video',env)).status,403);assert.equal(diff(next).telegram,1);actorStatus='administrator';
  });
 });

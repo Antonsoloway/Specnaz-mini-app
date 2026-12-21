@@ -8,7 +8,6 @@ const EDGE_CACHE_ORIGIN = 'https://royal-crm-miniapp-api.tropical-spoon.workers.
 let cacheKey = '';
 let cachedSnapshot = null;
 let cachedAt = 0;
-let inFlight = null;
 
 function config(env) {
   const repo = String(env.DATA_REPO || '').trim();
@@ -144,53 +143,47 @@ export async function loadPrivateSnapshotCached(env) {
     cacheKey = settings.key;
     cachedSnapshot = null;
     cachedAt = 0;
-    inFlight = null;
   }
 
   const now = Date.now();
   if (cachedSnapshot && now - cachedAt < MEMORY_FRESH_TTL_MS) return cachedSnapshot;
-  if (inFlight) return inFlight;
-
-  const request = (async () => {
-    let edge = await readEdgeCache(settings);
-    if (edge && edge.age < MEMORY_FRESH_TTL_MS) {
+  // Only completed data may be shared across Cloudflare request contexts.
+  // Each miss performs its own I/O so an ended request cannot poison another.
+  let edge = await readEdgeCache(settings);
+  if (edge && edge.age < MEMORY_FRESH_TTL_MS) {
+    if (cacheKey === settings.key && edge.storedAt >= cachedAt) {
       cachedSnapshot = edge.snapshot;
       cachedAt = edge.storedAt;
+    }
+    return edge.snapshot;
+  }
+
+  try {
+    const snapshot = await fetchSnapshotFromGitHub(settings);
+    const storedAt = Date.now();
+    if (cacheKey === settings.key) {
+      cachedSnapshot = snapshot;
+      cachedAt = storedAt;
+    }
+    await writeEdgeCache(settings, snapshot, storedAt);
+    return snapshot;
+  } catch (error) {
+    const memoryAge = cacheKey === settings.key && cachedSnapshot ? Date.now() - cachedAt : Infinity;
+    if (cachedSnapshot && memoryAge <= STALE_FALLBACK_MAX_AGE_MS) {
+      console.warn('snapshot GitHub unavailable; serving bounded stale memory copy', error?.message || 'unknown');
+      return cachedSnapshot;
+    }
+
+    if (!edge) edge = await readEdgeCache(settings);
+    if (edge && edge.age <= STALE_FALLBACK_MAX_AGE_MS) {
+      if (cacheKey === settings.key && edge.storedAt >= cachedAt) {
+        cachedSnapshot = edge.snapshot;
+        cachedAt = edge.storedAt;
+      }
+      console.warn('snapshot GitHub unavailable; serving bounded stale edge copy', error?.message || 'unknown');
       return edge.snapshot;
     }
 
-    try {
-      const snapshot = await fetchSnapshotFromGitHub(settings);
-      const storedAt = Date.now();
-      if (cacheKey === settings.key) {
-        cachedSnapshot = snapshot;
-        cachedAt = storedAt;
-      }
-      await writeEdgeCache(settings, snapshot, storedAt);
-      return snapshot;
-    } catch (error) {
-      const memoryAge = cachedSnapshot ? Date.now() - cachedAt : Infinity;
-      if (cachedSnapshot && memoryAge <= STALE_FALLBACK_MAX_AGE_MS) {
-        console.warn('snapshot GitHub unavailable; serving bounded stale memory copy', error?.message || 'unknown');
-        return cachedSnapshot;
-      }
-
-      if (!edge) edge = await readEdgeCache(settings);
-      if (edge && edge.age <= STALE_FALLBACK_MAX_AGE_MS) {
-        cachedSnapshot = edge.snapshot;
-        cachedAt = edge.storedAt;
-        console.warn('snapshot GitHub unavailable; serving bounded stale edge copy', error?.message || 'unknown');
-        return edge.snapshot;
-      }
-
-      throw error;
-    }
-  })();
-
-  inFlight = request;
-  try {
-    return await request;
-  } finally {
-    if (inFlight === request) inFlight = null;
+    throw error;
   }
 }
