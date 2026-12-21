@@ -12,7 +12,7 @@ export function createPublicSpyApi({member=getProtectedReadContext,admin=authori
   try{
    await (management?admin:member)(request,env);
    let b;
-   if(management){if(Number(request.headers.get('Content-Length')||0)>8192)throw Object.assign(Error('BODY_TOO_LARGE'),{status:413});const raw=await request.text();if(raw.length>8192)throw Object.assign(Error('BODY_TOO_LARGE'),{status:413});try{b=JSON.parse(raw);}catch{throw Object.assign(Error('SPY_INVALID_JSON'),{status:400});}if(!b||!['list','watch','unwatch'].includes(b.operation))throw Object.assign(Error('SPY_OPERATION_INVALID'),{status:400});}
+   if(management){if(Number(request.headers.get('Content-Length')||0)>8192)throw Object.assign(Error('BODY_TOO_LARGE'),{status:413});const raw=await request.text();if(raw.length>8192)throw Object.assign(Error('BODY_TOO_LARGE'),{status:413});try{b=JSON.parse(raw);}catch{throw Object.assign(Error('SPY_INVALID_JSON'),{status:400});}if(!b||!['list','watch','unwatch'].includes(b.operation)||Object.keys(b).some(k=>!['operation','game','teamId','teamName','intervalMinutes','durationHours'].includes(k)))throw Object.assign(Error('SPY_OPERATION_INVALID'),{status:400});}
    else b={operation:url.searchParams.has('teamId')?'history':'list',game:url.searchParams.get('game')||undefined,teamId:url.searchParams.get('teamId')||undefined,...(url.searchParams.has('before')?{before:Number(url.searchParams.get('before'))}:{}),limit:20};
    if(!env.SOSISKA_RK_MONITOR)throw Object.assign(Error('SPY_STORE_UNAVAILABLE'),{status:503});
    const stub=env.SOSISKA_RK_MONITOR.get(env.SOSISKA_RK_MONITOR.idFromName('spy-public-v1'));

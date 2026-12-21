@@ -31,23 +31,24 @@ export async function downloadHistoryExport(request,env,fetchAgent=fetch,now=Dat
   const readPage=async before=>{
    const body={operation:'history',teamId:p.teamId,limit:20,...(before?{before}:{})};
    let r;
-   if(p.game==='rk'){
-    if(!env.SOSISKA_RK_MONITOR)throw Error();
-    const stub=env.SOSISKA_RK_MONITOR.get(env.SOSISKA_RK_MONITOR.idFromName('kingdom-monitor-v1'));
-    r=await stub.fetch('https://rk-monitor.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+   if(env.SOSISKA_RK_MONITOR){
+    const stub=env.SOSISKA_RK_MONITOR.get(env.SOSISKA_RK_MONITOR.idFromName('spy-public-v1'));
+    r=await stub.fetch('https://spy.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,operation:'privateHistory',game:p.game||'rm',publicSpy:true})});
+   }else if(p.game==='rk'){
+    throw Error();
    }else{
     if(typeof env.RM_AGENT_API_KEY!=='string'||env.RM_AGENT_API_KEY.length<32)throw Error();
     r=await fetchAgent('https://specnaz-royal-match-agent-stage1.specnaz-sosiska.workers.dev/v1/monitor',{method:'POST',headers:{Authorization:'Bearer '+env.RM_AGENT_API_KEY,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'manual'});
    }
    const page=await r.json();if(!r.ok||!page.ok||!Array.isArray(page.data?.records))throw Error('EXPORT_HISTORY');return page.data;
   };
-  const encoder=new TextEncoder();let before,first=true,done=false,started=false;
+  const encoder=new TextEncoder();let generation,before,first=true,done=false,started=false;
   const stream=new ReadableStream({async pull(controller){try{
    if(!started){controller.enqueue(encoder.encode(JSON.stringify({game:p.game||'rm',teamId:p.teamId,from:p.from,to:p.to}).slice(0,-1)+',"records":['));started=true;return;}
    if(done){controller.enqueue(encoder.encode(']}'));controller.close();return;}
    let emitted=false;
    do{
-   const page=await readPage(before);
+   const page=await readPage(before);if(generation===undefined)generation=page.archiveGeneration??0;else if(generation!==(page.archiveGeneration??0))throw Error('EXPORT_HISTORY_EXPIRED');
    for(const record of page.records){
     const at=record.snapshot?.capturedAt;if(!at||at<p.from){done=true;break;}if(at>=p.to)continue;
     controller.enqueue(encoder.encode((first?'':',')+JSON.stringify(restrictSosiskaData(record,p.ownerMetrics===true))));first=false;emitted=true;

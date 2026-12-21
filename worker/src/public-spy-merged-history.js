@@ -151,5 +151,5 @@ export function createMergedSpyHistory({readPrivate,readPublic,publicHead,projec
   if(!s.members.has(b.userId))fail('SPY_MEMBER_NOT_PUBLISHED',404);
   return {allowed:true};
  }
- return {page,member,latest};
+ return {page,member,latest,invalidate(game,teamId){const prefix=game+':'+teamId+':';for(const k of states.keys())if(k.startsWith(prefix))states.delete(k);}};
 }

@@ -1,3 +1,4 @@
+import {purgePrefix} from './tracking-expiry.js';
 import {restrictSosiskaData} from './sosiska-access.js';
 import {createPeriodAccumulator} from './sosiska-period.js';
 import {timelineRows,packAnalysisParts,requestSosiskaAnalysis,analysisKeys} from './sosiska-analysis.js';
@@ -17,11 +18,65 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
   }
   async function save(j){j.updatedAt=new Date(now()).toISOString();await storage.put(key(j,'state'),j);}
   const scopeKey=(teamId,ids)=>teamId?'team:'+teamId:'selected:'+JSON.stringify([...ids].sort());
+  const purgeQueuePrefix='analysis:purge-queue:',purgedKey=id=>'analysis:purged:'+id;
+  async function isExpiredJob(j){
+    for(const t of j.teams){
+      const marker=await storage.get(purgedKey(t.teamId));
+      if(marker&&Date.parse(j.createdAt)<=marker.cutoff)return true;
+    }
+    return false;
+  }
+  async function requestPurge(teamId,at){
+    if(typeof teamId!=='string'||!(/^[1-9]\d{0,18}$/).test(teamId)||!Number.isSafeInteger(at))throw Error('ANALYSIS_INVALID');
+    const old=await storage.get(purgedKey(teamId));
+    if(old&&old.at>=at)return {queued:true};
+    const marker={at,cutoff:now()};
+    // Mark before returning. Do not wait on a running public analysis job:
+    // it may itself be waiting for the Spy DO to serve a history page.
+    await storage.put(purgeQueuePrefix+teamId,{...marker,cursor:null,job:null});
+    await storage.put(purgedKey(teamId),marker);
+    await storage.setAlarm(now()+1000);
+    return {queued:true};
+  }
+  async function cleanupPurgedJobs(){
+    if(typeof storage.list!=='function')return false; // simple legacy fixtures
+    const queue=await storage.list({prefix:purgeQueuePrefix,limit:1});
+    if(!queue.size)return false;
+    const [queueKey,task]=queue.entries().next().value,teamId=queueKey.slice(purgeQueuePrefix.length);
+    // Cursor and current job are persisted, so cold starts and large
+    // histories resume safely. Deleting a comparison removes its derived
+    // report only, not source observations belonging to other teams.
+    for(let i=0;i<8;i++){
+      if(task.job){
+        const j=task.job;
+        if(!await purgePrefix(storage,'analysis:'+j.jobId+':'))return true;
+        const scope='analysis:scope:'+scopeKey(j.scope==='team'?j.teamIds[0]:null,j.teamIds);
+        if(await storage.get(scope)===j.jobId)await storage.delete(scope);
+        if(await storage.get('analysis:active')===j.jobId)await storage.delete('analysis:active');
+        task.job=null;await storage.put(queueKey,task);
+      }
+      const page=await storage.list({prefix:'analysis:',limit:128,...(task.cursor?{startAfter:task.cursor}:{})});
+      if(!page.size){await storage.delete(queueKey);return true;}
+      for(const [k,v] of page){
+        task.cursor=k;
+        if(!/^analysis:[a-f0-9-]{36}:state$/.test(k)||!Array.isArray(v?.teams)||!v.teams.some(x=>x.teamId===teamId)||Date.parse(v.createdAt)>task.cutoff)continue;
+        task.job={jobId:v.jobId,scope:v.scope,teamIds:v.teams.map(x=>x.teamId)};
+        break;
+      }
+      await storage.put(queueKey,task);
+      if(!task.job&&page.size<128){await storage.delete(queueKey);return true;}
+    }
+    return true;
+  }
+  async function ensurePurgeAlarm(){
+    if(typeof storage.list==='function'&&(await storage.list({prefix:purgeQueuePrefix,limit:1})).size)await storage.setAlarm(now()+1000);
+  }
+
   async function start(teamId,selectedIds,ownerMetrics=true) {
     if((!teamId&&!selectedIds)||(teamId&&selectedIds))throw new Error('ANALYSIS_INVALID');
     if(!analysisKeys(env).length)throw Object.assign(new Error('ANALYSIS_NOT_CONFIGURED'),{permanent:true});
     const active=await storage.get('analysis:active');
-    if(active){const j=await storage.get(`analysis:${active}:state`);if(j&&!['done','failed'].includes(j.state)){if((teamId&&j.scope==='team'&&j.teams[0].teamId===teamId)||(selectedIds&&j.scope==='selected'&&JSON.stringify([...selectedIds].sort())===JSON.stringify(j.teams.map(t=>t.teamId).sort())))return status(active);throw new Error('ANALYSIS_BUSY');}}
+    if(active){const j=await storage.get(`analysis:${active}:state`);if(j&&!await isExpiredJob(j)&&!['done','failed'].includes(j.state)){if((teamId&&j.scope==='team'&&j.teams[0].teamId===teamId)||(selectedIds&&j.scope==='selected'&&JSON.stringify([...selectedIds].sort())===JSON.stringify(j.teams.map(t=>t.teamId).sort())))return status(active);throw new Error('ANALYSIS_BUSY');}}
     const watches=selectedIds?selectedIds.map(teamId=>({teamId})):[{teamId}];
     const teamIds=[...new Set(watches.map(w=>w.teamId))];
     if(!teamIds.length)return {available:false,reason:'Нет отслеживаемых команд.'};
@@ -32,7 +87,7 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
     if(!jobId&&(teamId||selectedIds)){jobId=await storage.get('analysis:scope:'+scopeKey(teamId,selectedIds));if(!jobId)return {available:false,reason:'ИИ-анализ для выбранных команд ещё не запускался.'};}
     jobId=jobId??await storage.get('analysis:active');
     if(!jobId)return {available:false,reason:analysisKeys(env).length?'Анализ ещё не запускался.':'ИИ-анализ не подключён: отсутствует ключ провайдера. Динамика за весь период доступна без ИИ.'};
-    const j=await storage.get(`analysis:${jobId}:state`);if(!j)throw new Error('ANALYSIS_JOB_NOT_FOUND');
+    const j=await storage.get(`analysis:${jobId}:state`);if(!j||await isExpiredJob(j))throw new Error('ANALYSIS_JOB_NOT_FOUND');
     const result={available:true,jobId:j.jobId,state:j.state,scope:j.scope,processedSnapshots:j.processedSnapshots,createdAt:j.createdAt,updatedAt:j.updatedAt,error:j.error??null,diagnostics:j.diagnostics??null,retries:j.retries??0,nextAttemptAt:j.nextAttemptAt??null,phase:j.phase,teams:j.teams.map(t=>({teamId:t.teamId,teamName:t.name,count:t.count,headSequence:t.headSequence,from:t.from,to:t.to,complete:!!t.complete}))};
     if(j.state==='done') {
       result.teams=await Promise.all(result.teams.map(async t=>({...t,...await storage.get(key(j,`report:${t.teamId}`))})));
@@ -42,7 +97,7 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
   }
   async function timeline(jobId,teamId,before,limit=10) {
     const j=await storage.get(`analysis:${jobId}:state`),t=j?.teams.find(t=>t.teamId===teamId);
-    if(!t)throw new Error('ANALYSIS_JOB_NOT_FOUND');
+    if(!t||await isExpiredJob(j))throw new Error('ANALYSIS_JOB_NOT_FOUND');
     const start=Math.min(t.headSequence??0,(before??Infinity)-1),points=[];
     for(let n=start;n>0&&points.length<limit;n--){const p=await storage.get(key(j,`point:${teamId}:${n}`));if(!p)break;points.push(p);}
     return {teamId,points,nextBefore:points.at(-1)?.sequence>1?points.at(-1).sequence:null,complete:!!t.complete,totalSnapshots:t.count};
@@ -51,6 +106,8 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
     const page=await agent({operation:'history',teamId:t.teamId,limit:5,...(t.before?{before:t.before}:{}),...(t.historyToken?{historyToken:t.historyToken}:{})});
     // Public merged pages are pinned across alarms and cold starts. An old
     // in-flight public job cannot silently switch archives mid-traversal.
+    if(t.archiveGeneration!==undefined&&t.archiveGeneration!==(page.archiveGeneration??0))throw Object.assign(new Error('ANALYSIS_HISTORY_INCOMPLETE'),{permanent:true});
+    t.archiveGeneration=page.archiveGeneration??0;
     if(t.historyToken&&page.historyToken!==t.historyToken||page.historyToken&&t.before&&!t.historyToken)throw Object.assign(new Error('ANALYSIS_HISTORY_INCOMPLETE'),{permanent:true});
     if(page.historyToken)t.historyToken=page.historyToken;
     if(!Array.isArray(page.records))throw new Error('ANALYSIS_HISTORY_INVALID');
@@ -142,7 +199,7 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
   }
   async function step() {
     const active=await storage.get('analysis:active');if(!active)return;
-    const j=await storage.get(`analysis:${active}:state`);if(!j||j.state!=='running'){await storage.deleteAlarm();return;}
+    const j=await storage.get(`analysis:${active}:state`);if(!j||await isExpiredJob(j)||j.state!=='running'){await storage.deleteAlarm();return;}
     await storage.setAlarm(now()+120000);
     try {
       const t=j.teams[j.teamIndex];
@@ -151,15 +208,16 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
       else if(j.phase==='reduce')await reduceTeam(j,t);
       else if(j.phase==='overall')await overall(j);
       else throw Object.assign(new Error('ANALYSIS_STATE_INVALID'),{permanent:true});
+      if(await isExpiredJob(j))return;
       j.retries=0;j.error=null;j.diagnostics=null;j.nextAttemptAt=null;await save(j);
       if(j.state==='done')await storage.deleteAlarm();else await storage.setAlarm(now()+1000);
     }catch(error) {
-      const saved=await storage.get(key(j,'state'));saved.retries++;saved.error=safeError(error);
+      const saved=await storage.get(key(j,'state'));if(!saved||await isExpiredJob(saved))return;saved.retries++;saved.error=safeError(error);
       saved.diagnostics=error.diagnostics??null;if(error.permanent||saved.retries>=5)saved.state='failed';saved.nextAttemptAt=saved.state==='failed'?null:new Date(now()+Math.min(600000,60000*saved.retries)).toISOString();
       await save(saved);if(saved.state==='failed')await storage.deleteAlarm();else await storage.setAlarm(now()+Math.min(600000,60000*saved.retries));
     }
   }
-  return {start:(teamId,teamIds,ownerMetrics)=>serial(()=>start(teamId,teamIds,ownerMetrics)),status,timeline,step:()=>serial(step)};
+  return {start:(teamId,teamIds,ownerMetrics)=>serial(()=>start(teamId,teamIds,ownerMetrics)),status,timeline,requestPurge,step:()=>serial(async()=>{try{if(!await cleanupPurgedJobs())await step();else{const a=await storage.get('analysis:active');if(a)await storage.setAlarm(now()+1000);}}finally{await ensurePurgeAlarm();}})};
 }
 export class SosiskaAnalysisJobs {
   constructor(ctx,env,fetchAgent=fetch,analyze=requestSosiskaAnalysis){this.ctx=ctx;this.jobs=createAnalysisJobs({storage:ctx.storage,env,analyze:async args=>analyze(await ctx.storage.get('spy:analysis-game')==='rk'?{...args,task:'Это игра Royal Kingdom (RK). Поле Crown означает кубки Cup, а не короны. Не применяй расписание RM. '+args.task}:args),fetchAgent:async(url,opts)=>{
@@ -168,7 +226,7 @@ export class SosiskaAnalysisJobs {
     const stub=env.SOSISKA_RK_MONITOR.get(env.SOSISKA_RK_MONITOR.idFromName('spy-public-v1'));
     return stub.fetch('https://spy.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...b,operation:'viewHistory',publicSpy:true,game})});
   }});}
-  async fetch(request){try{const game=request.headers.get('X-Sosiska-Public-Game');if(game){if(!['rm','rk'].includes(game))throw Error('ANALYSIS_INVALID');const old=await this.ctx.storage.get('spy:analysis-game');if(old&&old!==game)throw Error('ANALYSIS_INVALID');await this.ctx.storage.put('spy:analysis-game',game);}const b=await request.json();const data=b.operation==='start'?await this.jobs.start(b.teamId,b.teamIds,request.headers.get('X-Sosiska-Metrics-Scope')==='owner'):b.operation==='status'?await this.jobs.status(b.jobId,b.teamId,b.teamIds):b.operation==='timeline'?await this.jobs.timeline(b.jobId,b.teamId,b.before,b.limit):null;if(!data)return json({ok:false,error:'ANALYSIS_INVALID'},400);return json({ok:true,data});}catch(e){return json({ok:false,error:safeError(e)},503);}}
+  async fetch(request){try{const game=request.headers.get('X-Sosiska-Public-Game');if(game){if(!['rm','rk'].includes(game))throw Error('ANALYSIS_INVALID');const old=await this.ctx.storage.get('spy:analysis-game');if(old&&old!==game)throw Error('ANALYSIS_INVALID');await this.ctx.storage.put('spy:analysis-game',game);}const b=await request.json();const data=b.operation==='purgeTeam'?await this.jobs.requestPurge(b.teamId,b.at):b.operation==='start'?await this.jobs.start(b.teamId,b.teamIds,request.headers.get('X-Sosiska-Metrics-Scope')==='owner'):b.operation==='status'?await this.jobs.status(b.jobId,b.teamId,b.teamIds):b.operation==='timeline'?await this.jobs.timeline(b.jobId,b.teamId,b.before,b.limit):null;if(!data)return json({ok:false,error:'ANALYSIS_INVALID'},400);return json({ok:true,data});}catch(e){return json({ok:false,error:safeError(e)},503);}}
   async alarm(){await this.jobs.step();}
 }
 

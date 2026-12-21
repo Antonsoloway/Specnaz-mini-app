@@ -49,7 +49,8 @@
     "worker-protected-read-cost.test.mjs",
     "auth-membership-retry.test.mjs",
     "telegram-message-links.test.mjs",
-    "public-spy.test.mjs"
+    "public-spy.test.mjs",
+    "tracking-expiry.test.mjs"
   ],
   "crm": [
     "admin-audit-v2.test.js",
