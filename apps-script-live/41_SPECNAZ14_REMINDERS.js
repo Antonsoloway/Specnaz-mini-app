@@ -25,6 +25,8 @@ function CHP_specnaz14Read_(props, id) {
 }
 function CHP_specnaz14Member_(member, id) {
   if (!member || !member.user || String(member.user.id) !== String(id)) return '';
+  // Administrators and the chat owner never need a Specnaz signature.
+  if (['creator','administrator'].indexOf(member.status) >= 0) return 'exempt_admin';
   var state = CHP_membershipState_(member, id);
   if (state === 'Вышел') return 'inactive';
   if (state !== 'В чате') return '';
@@ -91,11 +93,33 @@ function CHP_specnaz14Sweep_() {
     var sheet = SpreadsheetApp.openById(SPREADSHEET_ID).getSheetByName(SHEET_BASE);
     if (!sheet) return { status: 'NO_BASE' };
     var participants = MINIAPP_adminReadParticipants_(sheet);
-    var candidates = CHP_specnaz14Candidates_(participants).map(function(p) {
+    // Reconcile ALL eligible administrators from the fresh Telegram list before
+    // the bounded member scan, including old pending records outside this batch.
+    var adminIds = Object.create(null);
+    list.result.forEach(function(m) {
+      if (m && m.user && /^\d{5,20}$/.test(String(m.user.id)) &&
+          ['creator','administrator'].indexOf(m.status) >= 0) adminIds[String(m.user.id)] = true;
+    });
+    var candidates = CHP_specnaz14Candidates_(participants).filter(function(p) {
+      var id = String(p.telegramId);
+      if (!adminIds[id]) return true;
+      var record = CHP_specnaz14Read_(props, id);
+      if (record.state !== 'exempt_admin') {
+        record.state = 'exempt_admin';
+        record.checkedAt = Date.now();
+        props.setProperty(CHP_SPECNAZ14_PREFIX + id, JSON.stringify(record));
+      }
+      return false;
+    }).map(function(p) {
       var id = String(p.telegramId);
       return { id: id, name: p.name || p.telegramName || p.username, score: Number(p.specnaz),
         record: CHP_specnaz14Read_(props, id) };
-    }).sort(function(a,b) { return Number(a.record.checkedAt || 0) - Number(b.record.checkedAt || 0); });
+    }).sort(function(a,b) {
+      // A former administrator is eligible again, so verify their current tag
+      // promptly rather than waiting for their old exemption to age out.
+      return Number(b.record.state === 'exempt_admin') - Number(a.record.state === 'exempt_admin') ||
+        Number(a.record.checkedAt || 0) - Number(b.record.checkedAt || 0);
+    });
     var checked = [], deadline = Date.now() + 22000;
     for (var i = 0; i < Math.min(12, candidates.length) && Date.now() < deadline; i++) {
       var item = candidates[i];
