@@ -183,8 +183,6 @@
         ${membershipsHtml(p)}
         <div class="royal-admin-field"><span>Спецназ U</span><span>${safeEsc(displayValue(p?.specnaz))}</span></div>
         <div class="royal-admin-field"><span>Скрины AB</span><span>${safeEsc(displayValue(p?.screens))}</span></div>
-        <div class="royal-admin-field"><span>Активность в базе AC</span><span>${safeEsc(displayValue(p?.activityBase))}</span></div>
-        <div class="royal-admin-field"><span>Активность вне базы AD</span><span>${safeEsc(displayValue(p?.activityOutside))}</span></div>
         <div class="royal-admin-field"><span>Дата V</span><span>${safeEsc(displayValue(p?.date))}</span></div>
         <div class="royal-admin-field"><span>Дата изменения AE</span><span>${safeEsc(displayValue(p?.lastChange))}</span></div>
       </div>
@@ -225,8 +223,6 @@
         <div class="royal-admin-field"><span>Походы спецназ F</span><span>${safeEsc(displayValue(t?.specnazTrips))}</span></div>
         <div class="royal-admin-field"><span>Сортировка G</span><span>${safeEsc(displayValue(t?.sort))}</span></div>
         <div class="royal-admin-field"><span>Скрины H</span><span>${safeEsc(displayValue(t?.screens))}</span></div>
-        <div class="royal-admin-field"><span>Сумма в базе I</span><span>${safeEsc(displayValue(t?.activityBase))}</span></div>
-        <div class="royal-admin-field"><span>Сумма вне базы J</span><span>${safeEsc(displayValue(t?.activityOutside))}</span></div>
         <div class="royal-admin-field"><span>Среднее K</span><span>${safeEsc(displayValue(t?.average))}</span></div>
         <div class="royal-admin-field"><span>Статус L</span><span>${safeEsc(displayValue(t?.status))}</span></div>
       </div>

@@ -11,8 +11,6 @@
     players:{ field:'players', label:'Игроков', cardLabel:'Игроков E', column:'E' },
     specnazTrips:{ field:'specnazTrips', label:'Общий спецназ', cardLabel:'Общий спецназ F', column:'F' },
     screens:{ field:'screens', label:'Скрины', cardLabel:'Скрины H', column:'H' },
-    activityBase:{ field:'activityBase', label:'Активность в базе', cardLabel:'Активность в базе I', column:'I' },
-    activityOutside:{ field:'activityOutside', label:'Активность вне базы', cardLabel:'Активность вне базы J', column:'J' },
     average:{ field:'average', label:'Среднее', cardLabel:'Среднее K', column:'K' }
   });
 
@@ -147,8 +145,6 @@
           ${counter('players', team?.players)}
           ${counter('specnazTrips', team?.specnazTrips)}
           ${counter('screens', team?.screens)}
-          ${counter('activityBase', team?.activityBase)}
-          ${counter('activityOutside', team?.activityOutside)}
           ${counter('average', team?.average)}
         </div>
         <div class="royal-admin-team-meta">
