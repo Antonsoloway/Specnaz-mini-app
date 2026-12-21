@@ -12,8 +12,6 @@
   const METRICS = Object.freeze({
     specnaz:{ field:'specnaz', label:'Спецназ', cardLabel:'Спецназ U', column:'U' },
     screens:{ field:'screens', label:'Скрины', cardLabel:'Скрины AB', column:'AB' },
-    activityBase:{ field:'activityBase', label:'Активность в базе', cardLabel:'Активность в базе AC', column:'AC' },
-    activityOutside:{ field:'activityOutside', label:'Активность вне базы', cardLabel:'Активность вне базы AD', column:'AD' }
   });
 
   const clean = value => String(value == null ? '' : value).trim();
@@ -187,8 +185,6 @@
       <div class="royal-admin-participant-counters">
         ${metricCard('specnaz', p?.specnaz)}
         ${metricCard('screens', p?.screens)}
-        ${metricCard('activityBase', p?.activityBase)}
-        ${metricCard('activityOutside', p?.activityOutside)}
       </div>
       <div class="royal-admin-participant-meta">
         <div><span>Строка базы</span><strong>${html(show(p?.row))}</strong></div>

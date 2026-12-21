@@ -50,7 +50,8 @@
     "auth-membership-retry.test.mjs",
     "telegram-message-links.test.mjs",
     "public-spy.test.mjs",
-    "tracking-expiry.test.mjs"
+    "tracking-expiry.test.mjs",
+    "admin-activity-display.test.cjs"
   ],
   "crm": [
     "admin-audit-v2.test.js",

@@ -426,8 +426,6 @@
           <label class="royal-admin-input"><span>Дата V</span><input data-write-field="date" type="date" value="${esc(dateValue)}"></label>
           <label class="royal-admin-input"><span>Походы спецназа U</span><input data-write-field="specnaz" type="number" min="0" max="99999" step="1" value="${esc(source?.specnaz ?? 0)}"></label>
           <label class="royal-admin-input"><span>Скрины AB</span><input data-write-field="screens" type="number" min="0" max="999999" step="1" value="${esc(source?.screens ?? 0)}"></label>
-          <label class="royal-admin-input"><span>Активность в базе AC</span><input data-write-field="activityBase" type="number" min="0" max="999999" step="1" value="${esc(source?.activityBase ?? 0)}"></label>
-          <label class="royal-admin-input"><span>Активность вне базы AD</span><input data-write-field="activityOutside" type="number" min="0" max="999999" step="1" value="${esc(source?.activityOutside ?? 0)}"></label>
         </div>
         <div class="royal-admin-form-note">Telegram ID — неизменяемый ключ. Статус T, игры W:AA и дата изменения AE остаются под системной логикой. Увеличение U проходит через штатную «Историю спецназа».</div>
         <div class="royal-admin-write-section-title">Команды и роли</div>
@@ -520,8 +518,8 @@
       date:clean(form.querySelector('[data-write-field="date"]')?.value),
       specnaz:numberField(form,'specnaz'),
       screens:numberField(form,'screens'),
-      activityBase:numberField(form,'activityBase'),
-      activityOutside:numberField(form,'activityOutside'),
+      activityBase:0, // New participants start at zero; existing counts are never edited.
+      activityOutside:0,
       chatState:clean(form.querySelector('[data-write-field="chatState"]')?.value)
     });
     return {
