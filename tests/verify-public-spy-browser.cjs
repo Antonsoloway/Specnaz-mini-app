@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..');
  const {spyViewRecord}=await import('../worker/src/public-spy-view.js');
  const browser=await chromium.launch({headless:true,executablePath:process.env.ROYAL_CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  try{for(const width of [320,390,768]){
-  const page=await browser.newPage({viewport:{width,height:1000}}),errors=[];let published=true,role='member',privateMutations=0;const publicOps=[],preparing=new Set(),pinnedPages=new Set();
+  const page=await browser.newPage({viewport:{width,height:1000}}),errors=[];let published=true,role='member',privateMutations=0,privateActive=true;const publicOps=[],preparing=new Set(),pinnedPages=new Set();
   const watch={game:'rm',teamId:'123',teamName:'Public <Team>',intervalMinutes:60,lastSuccessAt:'2026-12-12T09:00:00Z',publication:1};
   const record={sequence:1,game:'rm',teamId:'123',capturedAt:watch.lastSuccessAt,team:{name:watch.teamName,members:[{id:'9',name:'Player <safe>',level:100,score:8}]}};
   const snapshots=[1,2,3].map(n=>({sequence:n,game:'rm',teamId:'123',capturedAt:'2026-12-12T'+String(8+n).padStart(2,'0')+':00:00.000Z',team:{id:'123',name:watch.teamName,game:'rm',members:[{id:'9',name:'Player <safe>',level:100+n*5,score:8+n*2},...(n===1?[{id:'11',name:'Departed',level:50,score:1}]:[]),...(n===3?[{id:'10',name:'Newcomer',level:40,score:2}]:[])]}}));
@@ -26,7 +26,7 @@ const root=path.resolve(__dirname,'..');
     if(u.pathname==='/admin-spy'){
      publicOps.push(body);if(role!=='admin'){status=403;d={ok:false};}else{
       if(body.operation==='watch'){published=true;watch.game=body.game;watch.intervalMinutes=body.intervalMinutes;watch.durationHours=body.durationHours;}
-      if(body.operation==='unwatch')published=false;
+      if(body.operation==='unwatch'){published=false;privateActive=false;}
       d={ok:true,data:{watches:published?[watch]:[]}};
      }
     }
@@ -47,7 +47,8 @@ const root=path.resolve(__dirname,'..');
     }
     if(u.pathname==='/admin-agent'){
      if(['watch','unwatch','capture'].includes(body.operation))privateMutations++;
-     let data={};if(body.operation==='list')data={watches:[{teamId:'123',teamName:'Private Test',intervalMinutes:60}]};
+     if(body.operation==='unwatch'){published=false;privateActive=false;}
+     let data={};if(body.operation==='list')data={watches:privateActive?[{teamId:'123',teamName:'Private Test',intervalMinutes:60}]:[]};
      if(body.operation==='folders')data={folders:[],revision:0};
      if(body.operation==='team')data={TeamId:'123',TeamName:'Private Test',Description:'Fixture',Members:[],Leader:'',CoLeaders:[],MinLevel:0,MinCrown:0,Type:true};
      if(body.operation==='history')data={records:[],nextBefore:null};
@@ -58,7 +59,7 @@ const root=path.resolve(__dirname,'..');
    }
    return route.fulfill({status:200,contentType:'application/javascript',body:''});
   });
-  await page.goto('https://fixture.test/app-v0634.html');await page.waitForFunction(()=>document.getElementById('royalStartup').hidden);
+  await page.goto('https://fixture.test/app-v0635.html');await page.waitForFunction(()=>document.getElementById('royalStartup').hidden);
   const position=await page.evaluate(()=>{const tiles=[...document.querySelectorAll('.grid [data-page]')];const p=tiles.findIndex(x=>x.dataset.page==='projects');return tiles[p+1]?.dataset.page;});assert.equal(position,'spy');
   const image=page.locator('.spy-tile img');await image.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.spy-tile img').naturalWidth>0);
   assert.equal(await page.locator('[data-sosiska-open]').count(),0);
@@ -84,12 +85,29 @@ const root=path.resolve(__dirname,'..');
   // Exercise actual existing admin agent + injected public controls, not a copied form.
   published=false;role='admin';await page.evaluate(()=>{authState.role={code:'admin',isChatAdmin:true};});
   for(const game of ['rm','rk']){
+   privateActive=true;published=false;await page.evaluate(()=>RoyalSpyAdmin.invalidate());
    await page.evaluate(g=>RoyalSosiska.open(g),game);assert.equal(await page.locator('[data-sosiska-search]').count(),1);await page.locator('[data-sosiska-action="team"]').first().click();await page.waitForSelector('[data-spy-admin-host] summary');
    await page.locator('[data-spy-admin-host] summary').click();await page.locator('[data-spy-public-interval]').fill('1');await page.locator('[data-spy-public-indefinite]').uncheck();await page.locator('[data-spy-public-duration]').fill('12');await page.locator('[data-spy-control="watch"]').click();await page.waitForSelector('[data-spy-control="unwatch"]',{state:'attached'});
    assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).game,game);assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).intervalMinutes,1);assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).durationHours,12);
-   await page.locator('[data-spy-control="unwatch"]').click();await page.waitForFunction(()=>document.querySelector('[data-spy-admin-host]').textContent.includes('Не опубликовано'));
+   const count=publicOps.filter(x=>x.operation==='unwatch').length;
+   page.once('dialog',d=>d.dismiss());await page.locator('[data-spy-control="unwatch"]').click();
+   assert.equal(publicOps.filter(x=>x.operation==='unwatch').length,count);assert.equal(privateActive,true);
+   page.once('dialog',d=>d.accept());await page.locator('[data-spy-control="unwatch"]').click();
+   await page.waitForFunction(()=>document.querySelector('.sosiska-screen > [role="status"]')?.textContent.includes('Оба режима отключены'));
+   assert.equal(privateActive,false);assert.equal(published,false);
+   assert.equal(await page.locator('[data-sosiska-action="team"]').count(),0);
+   // Fresh watch fixture: ordinary stop must revoke the public mode without a second client mutation.
+   privateActive=true;published=true;await page.evaluate(()=>RoyalSpyAdmin.invalidate());
+   await page.evaluate(g=>RoyalSosiska.open(g),game);await page.locator('[data-sosiska-action="team"]').first().click();
+   await page.waitForSelector('[data-spy-admin-host] summary');await page.getByText('Управление отслеживанием',{exact:true}).click();
+   const old=privateMutations;page.once('dialog',d=>d.dismiss());await page.locator('[data-sosiska-action="unwatch"]').click();
+   assert.equal(privateMutations,old);assert.equal(published,true);
+   page.once('dialog',d=>d.accept());await page.locator('[data-sosiska-action="unwatch"]').click();
+   await page.waitForFunction(()=>document.querySelector('.sosiska-screen > [role="status"]')?.textContent.includes('Оба режима отключены'));
+   assert.equal(privateMutations,old+1);assert.equal(privateActive,false);assert.equal(published,false);
+   assert.equal(await page.locator('[data-sosiska-action="team"]').count(),0);
   }
-  assert.equal(privateMutations,0,'public controls never modify ordinary watch schedules');
+  assert.equal(privateMutations,2,'only confirmed ordinary stops use the ordinary control API');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
   await page.screenshot({path:process.env.ROYAL_SPY_SCREENSHOT_DIR?path.join(process.env.ROYAL_SPY_SCREENSHOT_DIR,'spy-admin-'+width+'.png'):undefined});
   console.log('PASS shared Sosiska public charts/roster/profiles/membership/history/export, admin controls/private isolation',width);await page.close();

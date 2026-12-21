@@ -11,7 +11,7 @@ const persist=await mkdtemp(join(tmpdir(),'protected-reads-workerd-'));
 const secret='protected-read-runtime-session';
 const signed=(role='admin')=>{const p=Buffer.from(JSON.stringify({tg:'123',role,exp:Math.floor(Date.now()/1000)+600})).toString('base64url');return p+'.'+createHmac('sha256',secret).update(p).digest('base64url')};
 const headers=(role='admin')=>({Origin:'https://antonsoloway.github.io',Authorization:'Bearer '+signed(role)});
-let status='administrator',telegramCalls=0,mediaCalls=0,agentCalls=0,adminReads=0,registryReads=0;
+let status='administrator',telegramCalls=0,mediaCalls=0,agentCalls=0,adminReads=0,registryReads=0,rmPurged=false;
 const members=Array.from({length:257},(_,i)=>({telegramId:String(123+i),name:'Fixture '+i,chatState:'В чате',avatarFileId:'fixture',memberships:[{team:'Fixture',game:'Royal Match',role:'Игрок'}]}));
 const team={name:'Fixture',game:'Royal Match',gameTeamId:'12345',status:'Активен',games:['Royal Match']};
 const options={rootPath:dirname(scriptPath),name:'protected-reads-fixture',modules:true,scriptPath,compatibilityDate:'2026-08-15',durableObjects:{SOSISKA_RK_MONITOR:{className:'SosiskaKingdomMonitor',useSQLite:true}},durableObjectsPersist:persist,bindings:{SESSION_SECRET:secret,BOT_TOKEN:'fixture',TELEGRAM_CHAT_ID:'-1',GITHUB_TOKEN:'fixture',DATA_REPO:'fixture/data',FRONTEND_ORIGIN:'https://antonsoloway.github.io',RM_AGENT_API_KEY:'m'.repeat(40)},outboundService:async request=>{
@@ -25,7 +25,7 @@ const options={rootPath:dirname(scriptPath),name:'protected-reads-fixture',modul
   return Response.json({participants:members,teams:[team],specnazHistory:{sections:[]}});
  }
  if(u.hostname.includes('agent-stage1')){agentCalls++;const body=await request.json();
-  if(u.pathname==='/v1/monitor'){assert.equal(body.operation,'history');assert.equal(body.teamId,'12345');const records=body.before===1?[]:[{sequence:1,snapshot:{teamId:'12345',capturedAt:'2026-12-12T08:00:00.000Z',raw:{TeamId:'12345',TeamName:'Fixture',Members:[{UserId:'777',Name:'Former player',Level:10,Crown:2,HelpCount:999}],ownerSecret:'never'}}}];return Response.json({ok:true,data:{teamId:'12345',records,nextBefore:null}})}
+  if(u.pathname==='/v1/monitor'){if(body.operation==='purge'){assert.equal(body.teamId,'12345');rmPurged=true;return Response.json({ok:true,data:{complete:true}})}if(body.operation==='list')return Response.json({ok:true,data:{watches:rmPurged?[]:[{teamId:'12345',intervalMinutes:60}]}});assert.equal(body.operation,'history');assert.equal(body.teamId,'12345');const records=rmPurged||body.before===1?[]:[{sequence:1,snapshot:{teamId:'12345',capturedAt:'2026-12-12T08:00:00.000Z',raw:{TeamId:'12345',TeamName:'Fixture',Members:[{UserId:'777',Name:'Former player',Level:10,Crown:2,HelpCount:999}],ownerSecret:'never'}}}];return Response.json({ok:true,data:{teamId:'12345',records,nextBefore:null}})}
   if(body.operation==='getProfile'){assert.equal(body.payload.userId,'777');return Response.json({ok:true,data:{RequestedUserId:'777',Profile:{Name:'Former player',Level:10,Crown:2,JoinDate:'123',TeamId:'12345',TeamName:'Fixture'},Stats:[{Id:2,Value:'10'}]}})}
   assert.equal(body.operation,'getTeamInfo');assert.equal(body.payload.teamId,'12345');return Response.json({ok:true,data:{Status:0,TeamId:'12345',TeamName:'Fixture',Members:[],Leader:'',CoLeaders:[]}})}
  throw Error('Unexpected host '+u.hostname);
@@ -59,9 +59,16 @@ try{
  const snapshots=await read('/spy?game=rm&teamId=12345',headers('member'));assert.equal(snapshots.status,200);assert.equal((await snapshots.json()).data.records.length,1);
  const file=await read('/spy?game=rm&teamId=12345&download=1',headers('member'));assert.equal((await file.json()).records.length,1);
  status='left';for(const path of ['/spy','/battle-base','/verify-battle-session'])assert.equal((await read(path,headers('member'))).status,403);
- status='administrator';assert.equal((await manage({operation:'unwatch',game:'rm',teamId:'12345'})).status,200);
+ status='member';assert.equal((await manage({operation:'unwatch',game:'rm',teamId:'12345'})).status,403);
+ status='administrator';const stopped=await manage({operation:'unwatch',game:'rm',teamId:'12345'});assert.equal(stopped.status,200);assert.equal((await stopped.json()).data.cleanupPending,true);
+ const ordinary=body=>mf.dispatchFetch('https://miniapp.test/admin-agent',{method:'POST',headers:{...headers(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const gate=await ordinary({operation:'history',teamId:'12345'});assert.equal(gate.status,409);
+ for(let n=0;n<40&&!rmPurged;n++)await new Promise(resolve=>setTimeout(resolve,100));
+ assert.equal(rmPurged,true,'actual durable alarm executed paired RM purge');
+ const empty=await ordinary({operation:'history',teamId:'12345'});assert.equal(empty.status,200);assert.deepEqual((await empty.json()).data.records,[]);
+
  status='member';assert.equal((await read('/spy?game=rm&teamId=12345',headers('member'))).status,404);
  assert.equal((await read('/spy',{...headers('member'),Authorization:'Bearer forged'})).status,401);
- const health=await read('/health',{});assert.equal((await health.json()).version,'1.50.0');
+ const health=await read('/health',{});assert.equal((await health.json()).version,'1.50.1');
  console.log(JSON.stringify({workerd:'PASS',participants:257,protectedMedia:6,singleMembershipReadPerRequest:true,gameCache:true,demotionExitOriginTokenGuards:true,registryReads,adminReads,realNetworkCalls:0}));
 }finally{await mf?.dispose();await rm(persist,{recursive:true,force:true});}

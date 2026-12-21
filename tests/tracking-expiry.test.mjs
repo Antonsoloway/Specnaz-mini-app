@@ -75,12 +75,50 @@ test('public deadline purges private legacy history; a transient failure keeps p
  f.restart();f.advance(60000);f.fail(false);await f.alarm();assert.equal(f.privateRows.has('rk:1'),false);
  assert.equal((await f.call('list','rm',null)).watches[0].durationHours,null);
 });
-test('manual stop preserves historical data, expiry from other mode still purges it',async()=>{
- const f=fixture();await f.call('privateWatch','rm','1',{intervalMinutes:60,durationHours:1});
- await f.call('privateUnwatch','rm','1');f.advance(2*H);await f.alarm();assert.equal(f.purges.length,0);
- assert.deepEqual((await f.call('privateHistory','rm','1')).records,[1,2]);
- await f.call('watch','rm','1',{durationHours:1,intervalMinutes:60});
- f.advance(H);await f.alarm();assert.equal(f.privateRows.has('rm:1'),false);
+for(const [game,stop] of [['rm','privateUnwatch'],['rm','unwatch'],['rk','privateUnwatch'],['rk','unwatch']])test('manual '+stop+' cleans both '+game+' archives and reports; only exact team',async()=>{
+ const f=fixture(),other=game==='rm'?'rk':'rm';
+ for(const [g,id] of [[game,'1'],[game,'11'],[other,'1']]){
+  await f.call('privateWatch',g,id,{intervalMinutes:60,durationHours:null});
+  await f.call('watch',g,id,{intervalMinutes:60,durationHours:null});
+ }
+ const old=(await f.call('history',game,'1')).watch.publication;
+ assert.deepEqual(await f.call(stop,game,'1'),{watching:false,cleanupPending:true});
+ // Both endpoints close immediately, even while storage deletion is being retried.
+ assert.equal((await f.call('list',game,null)).watches.some(x=>x.teamId==='1'),false);
+ assert.equal((await f.call('privateList',game,null)).watches.some(x=>x.teamId==='1'),false);
+ await assert.rejects(f.call('privateHistory',game,'1'),/SPY_EXPIRY_CLEANUP/);
+ await assert.rejects(f.call('history',game,'1'),/SPY_NOT_PUBLISHED/);
+ await assert.rejects(f.call('privateCapture',game,'1'),/SPY_EXPIRY_CLEANUP/);
+ await assert.rejects(f.call('watch',game,'1',{intervalMinutes:60}),/SPY_EXPIRY_CLEANUP/);
+ const original=f.storage.rows.get('spy:expiry-pending')[game+':1'].at;
+ f.fail(true);await f.alarm();f.restart();f.advance(1000);
+ await f.call(stop==='unwatch'?'privateUnwatch':'unwatch',game,'1');
+ assert.equal(f.storage.rows.get('spy:expiry-pending')[game+':1'].at,original);
+ assert.equal(f.storage.alarm,original+60000);
+ f.advance(60000);f.fail(false);await f.alarm();
+ assert.deepEqual(f.reports,[game+':1']);assert.equal(f.privateRows.has(game+':1'),false);
+ assert.equal(f.privateRows.has(game+':11'),true);assert.equal(f.privateRows.has(other+':1'),true);
+ assert.equal(f.storage.rows.has('spy:record:'+game+':1:1'),false);
+ assert.equal(f.storage.rows.has('spy:meta:'+game+':1'),false);
+ assert.equal(f.storage.rows.has('spy:record:'+game+':11:1'),true);
+ assert.equal(f.storage.rows.has('spy:record:'+other+':1:1'),true);
+ assert.deepEqual((await f.call('privateHistory',game,'1')).records,[]);
+ await f.call('watch',game,'1',{durationHours:null});
+ assert.equal((await f.call('history',game,'1')).records[0].sequence,1);
+ await assert.rejects(f.call('history',game,'1',{publication:old}),/SPY_NOT_PUBLISHED/);
+});
+test('manual public stop purges legacy private history even if private watcher is inactive',async()=>{
+ const f=fixture();f.privateRows.set('rm:1',{teamId:'1',active:false,records:[1,2]});
+ await f.call('watch','rm','1',{durationHours:null});
+ await f.call('unwatch','rm','1');f.restart();await f.alarm();
+ assert.equal(f.privateRows.has('rm:1'),false);
+ assert.equal(f.storage.rows.has('spy:meta:rm:1'),false);
+});
+test('manual ordinary stop clears private-only tracking; old public tombstones never consume active limit',async()=>{
+ const f=fixture();await f.call('privateWatch','rk','1',{intervalMinutes:60,durationHours:null});
+ await f.call('privateUnwatch','rk','1');await f.alarm();assert.equal(f.privateRows.has('rk:1'),false);
+ f.storage.rows.set('spy:watches',Object.fromEntries(Array.from({length:200},(_,i)=>['rm:'+(i+100),{game:'rm',teamId:String(i+100),enabled:false,purgedAt:1,publication:2}])));
+ await f.call('watch','rm','1',{durationHours:null});assert.equal((await f.call('list','rm',null)).watches.length,1);
 });
 test('RK physical purge is scoped, idempotent, removes watch + snapshots and restarts at baseline',async()=>{
  const storage=db();let clock=1800000000000;
