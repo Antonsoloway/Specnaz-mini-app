@@ -68,6 +68,11 @@ function MINIAPP_bootstrapUnifiedSnapshot() {
 function MINIAPP_exportUnifiedSnapshotToGitHub(options) {
   options = options && typeof options === 'object' ? options : {};
   var queueToken = String(options.queueToken || '').trim();
+  // Only the existing recurring time-driven trigger performs membership checks.
+  // Direct/queued exports remain read-only and fast.
+  if (options.triggerUid && !queueToken && typeof CHP_reconcileChatMembershipBatch_ === 'function') {
+    try { CHP_reconcileChatMembershipBatch_(); } catch (_) { console.warn('Membership reconciliation deferred'); }
+  }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return { ok: false, skipped: true, reason: 'LOCK_BUSY' };
   var lockHeld = true;
