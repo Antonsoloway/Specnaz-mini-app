@@ -134,7 +134,7 @@ export function createPublicSpyStore({storage,readTeam,readPrivateHistory,privat
    valid(b);if(!privateMonitor)fail('SPY_OPERATION_INVALID');
    const k=key(b);if(q[k])fail('SPY_EXPIRY_CLEANUP',409);
    if(b.operation==='privateGate')return {allowed:true};
-   if(b.operation==='privateHistory')return privateMonitor(b.game,{operation:'history',teamId:b.teamId,...(b.limit!==undefined?{limit:b.limit}:{}),...(b.before!==undefined?{before:b.before}:{})});
+   if(b.operation==='privateHistory'){const result=await privateMonitor(b.game,{operation:'history',teamId:b.teamId,...(b.limit!==undefined?{limit:b.limit}:{}),...(b.before!==undefined?{before:b.before}:{})});if(effective(k)<=now()){await expireDue(w,p,q);fail('SPY_EXPIRY_CLEANUP',409);}return result;}
    if(b.operation==='privateCapture')return privateMonitor(b.game,{operation:'capture',teamId:b.teamId});
    if(b.operation==='privateUnwatch'){
     const result=await privateMonitor(b.game,{operation:'unwatch',teamId:b.teamId});

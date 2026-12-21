@@ -29,7 +29,7 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
   async function requestPurge(teamId,at){
     if(typeof teamId!=='string'||!(/^[1-9]\d{0,18}$/).test(teamId)||!Number.isSafeInteger(at))throw Error('ANALYSIS_INVALID');
     const old=await storage.get(purgedKey(teamId));
-    if(old&&old.at>=at)return {queued:true};
+    if(old&&old.at>=at){await ensurePurgeAlarm();return {queued:true};}
     const marker={at,cutoff:now()};
     // Mark before returning. Do not wait on a running public analysis job:
     // it may itself be waiting for the Spy DO to serve a history page.
@@ -93,6 +93,7 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
       result.teams=await Promise.all(result.teams.map(async t=>({...t,...await storage.get(key(j,`report:${t.teamId}`))})));
       result.summary=await storage.get(key(j,'overall'));
     }
+    if(await isExpiredJob(j))throw new Error('ANALYSIS_JOB_NOT_FOUND');
     return result;
   }
   async function timeline(jobId,teamId,before,limit=10) {
@@ -100,6 +101,7 @@ export function createAnalysisJobs({storage,env,fetchAgent=fetch,analyze=request
     if(!t||await isExpiredJob(j))throw new Error('ANALYSIS_JOB_NOT_FOUND');
     const start=Math.min(t.headSequence??0,(before??Infinity)-1),points=[];
     for(let n=start;n>0&&points.length<limit;n--){const p=await storage.get(key(j,`point:${teamId}:${n}`));if(!p)break;points.push(p);}
+    if(await isExpiredJob(j))throw new Error('ANALYSIS_JOB_NOT_FOUND');
     return {teamId,points,nextBefore:points.at(-1)?.sequence>1?points.at(-1).sequence:null,complete:!!t.complete,totalSnapshots:t.count};
   }
   async function fetchPage(j,t) {

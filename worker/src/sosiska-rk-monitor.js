@@ -95,11 +95,11 @@ export function createKingdomMonitor({storage,env,fetcher=fetch,now=Date.now,set
   }
   if(b.operation==='purge'){
    if(!Number.isSafeInteger(b.purgeAt))throw Error('RK_INVALID_REQUEST');
-   const doneKey='rk:purged:'+teamId;if((await storage.get(doneKey)??-1)>=b.purgeAt)return {complete:true};
+   const doneKey='rk:purged:'+teamId;if((await storage.get(doneKey)??-1)>=b.purgeAt){if(await storage.get(purgeKey(teamId))===b.purgeAt)await storage.delete(purgeKey(teamId));return {complete:true};}
    // Stop only the requested team's monitor, then remove its archive in
    // bounded batches. The durable marker blocks restart during cleanup.
    if(!await storage.get(purgeKey(teamId))){
-    await storage.put(purgeKey(teamId),true);
+    await storage.put(purgeKey(teamId),b.purgeAt);
     await storage.put(generationKey(teamId),(await storage.get(generationKey(teamId))||0)+1);
    }
    const watches=await watchMap();delete watches[teamId];await storage.put(watchesKey,watches);await schedule(watches);

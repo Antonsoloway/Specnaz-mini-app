@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {durationSettings,validDuration} from '../worker/src/tracking-expiry.js';
 import {createPublicSpyStore,publicTeam} from '../worker/src/public-spy.js';
+import {createAnalysisJobs} from '../worker/src/sosiska-analysis-jobs.js';
 import {createKingdomMonitor} from '../worker/src/sosiska-rk-monitor.js';
 import {validateAgentAction} from '../worker/src/sosiska-api.js';
 const H=3600000;
@@ -95,4 +96,25 @@ test('RK physical purge is scoped, idempotent, removes watch + snapshots and res
  await monitor.perform({operation:'watch',teamId:'1',intervalMinutes:60});
  await monitor.perform({operation:'purge',teamId:'1',purgeAt:clock});
  const fresh=await monitor.perform({operation:'history',teamId:'1'});assert.equal(fresh.records[0].sequence,1);assert.equal(fresh.records[0].changes.baseline,true);
+});
+
+test('expiration invalidates and deletes derived reports across restart, leaving unrelated jobs intact',async()=>{
+ const storage=db(),when=1800000000000;
+ const old='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
+ for(const [jobId,teamId] of [[old,'1'],[other,'11']]){
+  await storage.put('analysis:'+jobId+':state',{jobId,scope:'team',state:'done',createdAt:new Date(when-1000).toISOString(),teams:[{teamId,headSequence:1}]});
+  await storage.put('analysis:'+jobId+':report:'+teamId,{text:'sample'});
+  await storage.put('analysis:'+jobId+':point:'+teamId+':1',{sequence:1});
+  await storage.put('analysis:scope:team:'+teamId,jobId);
+ }
+ const service=()=>createAnalysisJobs({storage,env:{},now:()=>when});
+ await service().requestPurge('1',when);
+ await assert.rejects(service().status(old),/ANALYSIS_JOB_NOT_FOUND/);
+ await assert.rejects(service().timeline(old,'1'),/ANALYSIS_JOB_NOT_FOUND/);
+ await service().step();
+ assert.equal(storage.rows.has('analysis:'+old+':state'),false);
+ assert.equal(storage.rows.has('analysis:'+old+':point:1:1'),false);
+ assert.equal(storage.rows.has('analysis:scope:team:1'),false);
+ assert.equal(storage.rows.has('analysis:'+other+':state'),true);
+ assert.equal(storage.rows.has('analysis:'+other+':report:11'),true);
 });
