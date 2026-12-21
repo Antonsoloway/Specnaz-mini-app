@@ -50,7 +50,7 @@ else{
    assert.ok(calls.includes('/admin-agent'));
   }
   await page.evaluate(()=>renderPage('home'));
-  await page.locator('[data-admin-mode="1"]').click();
+  await page.locator('.royal-admin-header-entry').click();
   await page.waitForSelector('.royal-specnaz-reminders');
   assert.match(await page.locator('.royal-specnaz-reminders').innerText(),/Fixture Specnaz/);
   await page.evaluate(()=>renderPage('home'));
