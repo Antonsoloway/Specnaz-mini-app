@@ -51,7 +51,8 @@
     "telegram-message-links.test.mjs",
     "public-spy.test.mjs",
     "tracking-expiry.test.mjs",
-    "admin-activity-display.test.cjs"
+    "admin-activity-display.test.cjs",
+    "membership-reconcile.test.cjs"
   ],
   "crm": [
     "admin-audit-v2.test.js",

@@ -81,6 +81,10 @@ function MINIAPP_prepareAdminSnapshot_(props, repo, token, branch) {
   if (!repo || !token) throw new Error('Admin snapshot: DATA_GITHUB_REPO / DATA_GITHUB_TOKEN missing');
 
   var adminData = MINIAPP_buildAdminData_();
+  try {
+    var receipt = JSON.parse(props.getProperty('CHP_MEMBERSHIP_RECEIPT_V1') || 'null');
+    if (receipt && typeof receipt.status === 'string') adminData.membershipReconcile = receipt;
+  } catch (_) {}
   var hashBasis = {
     version: adminData.version,
     participants: adminData.participants,
@@ -88,6 +92,7 @@ function MINIAPP_prepareAdminSnapshot_(props, repo, token, branch) {
     stats: adminData.stats,
     journal: adminData.journal
   };
+  if (adminData.membershipReconcile) hashBasis.membershipReconcile = adminData.membershipReconcile;
   var hash = MINIAPP_adminSha256_(JSON.stringify(hashBasis));
   var lastHash = String(props.getProperty(MINIAPP_ADMIN_DATA_LAST_HASH) || '').trim();
 
