@@ -239,14 +239,10 @@ async function validateTelegramInitData(initData, botToken) {
   return { user, authDate };
 }
 
-const pendingMembershipReads = new Map();
+// Telegram I/O belongs to the current request; never share an unresolved
+// membership promise with another Cloudflare invocation.
 async function getTelegramAdminInfo(telegramId, env) {
-  const key = JSON.stringify([env.BOT_TOKEN, env.TELEGRAM_CHAT_ID, String(telegramId)]);
-  if (pendingMembershipReads.has(key)) return pendingMembershipReads.get(key);
-  const task = fetchTelegramAdminInfo(telegramId, env);
-  pendingMembershipReads.set(key, task);
-  try { return await task; }
-  finally { if (pendingMembershipReads.get(key) === task) pendingMembershipReads.delete(key); }
+  return fetchTelegramAdminInfo(telegramId, env);
 }
 
 async function fetchTelegramAdminInfo(telegramId, env) {

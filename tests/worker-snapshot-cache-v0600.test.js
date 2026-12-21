@@ -27,12 +27,13 @@ function loadCache(fetch) {
   return sandbox.__loadPrivateSnapshotCached;
 }
 
-test('shared private snapshot cache deduplicates concurrent and sequential reads', async () => {
+test('private snapshot cache isolates concurrent misses and reuses completed data', async () => {
   const body = deferred();
   const calls = [];
   const load = loadCache(async (url, init) => {
     calls.push({ url, init });
-    return { ok: true, status: 200, text: () => body.promise };
+    const firstCall = calls.length === 1;
+    return { ok: true, status: 200, text: () => firstCall ? body.promise : Promise.resolve(JSON.stringify({ participants: [{ name: 'A' }], teams: [] })) };
   });
   const env = {
     DATA_REPO: 'owner/private-data',
@@ -44,12 +45,15 @@ test('shared private snapshot cache deduplicates concurrent and sequential reads
   const first = load(env);
   const second = load(env);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
+  const two = await second;
+  assert.equal(two.participants[0].name, 'A');
+  assert.equal(await load(env), two);
   body.resolve(JSON.stringify({ participants: [{ name: 'A' }], teams: [] }));
-  const [one, two] = await Promise.all([first, second]);
-  assert.equal(one, two);
-  assert.equal((await load(env)), one);
-  assert.equal(calls.length, 1);
+  const one = await first;
+  assert.equal(JSON.stringify(one), JSON.stringify(two));
+  assert.equal(await load(env), one);
+  assert.equal(calls.length, 2);
   assert.equal(calls[0].init.headers.Accept, 'application/vnd.github.raw+json');
   assert.doesNotMatch(calls[0].url, /configured-secret/);
 });
@@ -68,5 +72,5 @@ test('auth and every public snapshot enricher use the same cache module', () => 
     assert.match(source, /loadPrivateSnapshotCached\(env\)/, file);
   });
   assert.match(cacheSource, /MEMORY_FRESH_TTL_MS = 60_000/);
-  assert.match(cacheSource, /if \(inFlight\) return inFlight/);
+  assert.doesNotMatch(cacheSource, /\binFlight\b/);
 });
