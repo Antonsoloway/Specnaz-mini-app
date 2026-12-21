@@ -1,0 +1,7 @@
+.royal-specnaz-reminders{padding:14px;border:2px solid #ffb35e;border-radius:14px;background:rgba(164,88,27,.19);margin:12px 0;color:var(--text,#f5f8fb)}
+.royal-specnaz-reminders h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:17px;color:#ffd3a2}
+.royal-specnaz-reminder-count{background:#e88c3e;color:#17212b;font-weight:800;border-radius:999px;padding:3px 9px}
+.royal-specnaz-reminders p{margin:6px 0 10px;line-height:1.4}
+.royal-specnaz-reminders ul{list-style:none;padding:0;margin:0 0 12px}
+.royal-specnaz-reminders li{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;padding:9px 0;border-bottom:1px solid rgba(255,179,94,.35)}
+.royal-specnaz-reminder-score{margin-left:auto;white-space:nowrap;color:#ffd3a2;font-weight:700}

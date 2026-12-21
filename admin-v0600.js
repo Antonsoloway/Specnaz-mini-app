@@ -103,6 +103,21 @@
     </div>`;
   }
 
+  function specnazRemindersHtml(data) {
+    if (!isUiAdmin() || !data?.ok || !Array.isArray(data?.adminData?.specnazReminders)) return '';
+    const items = data.adminData.specnazReminders.filter(item =>
+      /^\d{5,20}$/.test(String(item?.telegramId || '')) && Number(item?.score) >= 14);
+    if (!items.length) return '';
+    return '<section class="royal-specnaz-reminders" role="status" aria-live="polite">' +
+      '<h3>🚨 Требуется подпись «Спецназ» <span class="royal-specnaz-reminder-count">' + items.length + '</span></h3>' +
+      '<p>Участники набрали 14 очков или больше. Выдайте подпись в Telegram.</p><ul>' +
+      items.map(item => '<li><strong>' + safeEsc(item.name || 'Участник') + '</strong>' +
+        (item.username ? ' <span class="muted">' + safeEsc(item.username) + '</span>' : '') +
+        '<span class="royal-specnaz-reminder-score">' + Number(item.score) + ' очков</span></li>').join('') +
+      '</ul><p class="muted">После выдачи подписи напоминание исчезнет автоматически при следующей сверке.</p>' +
+      '<button type="button" class="royal-admin-action" data-admin-refresh="1">↻ Обновить</button></section>';
+  }
+
   function shellHtml(data, body) {
     const generatedAt = clean(data?.generatedAt || data?.adminData?.generatedAt);
     return `
@@ -120,6 +135,7 @@
           <button type="button" class="royal-admin-action is-primary" data-admin-refresh="1">↻ Обновить</button>
           <button type="button" class="royal-admin-action" data-admin-edit-mode="1">✏️ Режим редактирования</button>
         </div>
+        ${specnazRemindersHtml(data)}
         ${statsHtml(data)}
         <div class="royal-admin-tabs">
           <button type="button" class="royal-admin-tab ${activeTab === 'participants' ? 'is-active' : ''}" data-admin-tab="participants">👥 Участники</button>
