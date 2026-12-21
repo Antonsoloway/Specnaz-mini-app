@@ -7,3 +7,7 @@ The recurring unified snapshot trigger runs a bounded 12-candidate sweep before 
 The strictly private admin snapshot includes specnazReminders in the content hash. The existing authenticated admin screen shows a prominent list and refresh action, and removes a reminder only after the verified tag is observed (or eligibility ceases). No additional client-startup request, public projection, or new Worker deployment.
 
 Verification: mock tests cover threshold, duplicate identity, prior tags, idempotency, role demotion, rate-limit and ambiguous deliveries; full app and browser suites required. A live first sweep is permitted only after the release gate.
+
+## 22.12.2026 — administrator exemption
+
+Chat administrators and the owner are recipients, never targets of a signature reminder, regardless of score. Reconcile every eligible current administrator via Telegram's refreshed administrator list before the bounded scan, clearing stale pending states; fresh getChatMember also checks roles. Use raw ID, not names. Former administrators are checked promptly if still eligible. Preserve durable delivery markers. Server-only; no UI, Worker, sheet schema or access changes.
