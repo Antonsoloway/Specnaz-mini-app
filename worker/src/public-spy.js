@@ -79,6 +79,16 @@ export function createPublicSpyStore({storage,readTeam,readPrivateHistory,privat
   await storage.put('spy:expiry-pending',q);
   await schedule(w,p,q);
  }
+ // Manual stop persists the same paired-purge intent as expiration.
+ async function requestStop(w,p,q,k){
+  if(!privateMonitor)fail('SPY_STORE_UNAVAILABLE',503);
+  if(!q[k]){
+   q[k]={game:k.split(':')[0],teamId:k.split(':')[1],at:now()};
+   await storage.put('spy:expiry-pending',q);
+  }
+  await schedule(w,p,q);
+  return {watching:false,cleanupPending:true};
+ }
  async function cleanup(w,p,q,k){
   const {game,teamId,at}=q[k];
   if(w[k]&&w[k].purgedAt!==at){
@@ -132,14 +142,11 @@ export function createPublicSpyStore({storage,readTeam,readPrivateHistory,privat
   }
   if(b.operation.startsWith('private')){
    valid(b);if(!privateMonitor)fail('SPY_OPERATION_INVALID');
-   const k=key(b);if(q[k])fail('SPY_EXPIRY_CLEANUP',409);
+   const k=key(b);if(b.operation==='privateUnwatch')return requestStop(w,p,q,k);
+   if(q[k])fail('SPY_EXPIRY_CLEANUP',409);
    if(b.operation==='privateGate')return {allowed:true};
    if(b.operation==='privateHistory'){const result=await privateMonitor(b.game,{operation:'history',teamId:b.teamId,...(b.limit!==undefined?{limit:b.limit}:{}),...(b.before!==undefined?{before:b.before}:{})});if(effective(k)<=now()){await expireDue(w,p,q);fail('SPY_EXPIRY_CLEANUP',409);}return result;}
    if(b.operation==='privateCapture')return privateMonitor(b.game,{operation:'capture',teamId:b.teamId});
-   if(b.operation==='privateUnwatch'){
-    const result=await privateMonitor(b.game,{operation:'unwatch',teamId:b.teamId});
-    delete p[k];await storage.put('spy:private-expiry',p);await schedule(w,p,q);return result;
-   }
    if(!validDuration(b.durationHours)||!Number.isInteger(b.intervalMinutes)||b.intervalMinutes<1||b.intervalMinutes>10080)fail('SPY_INTERVAL_INVALID');
    const upstream=await privateMonitor(b.game,{operation:'list'});
    const previous=p[k],wasActive=upstream.watches.some(x=>x.teamId===b.teamId&&x.enabled!==false);
@@ -150,20 +157,18 @@ export function createPublicSpyStore({storage,readTeam,readPrivateHistory,privat
    catch(e){if(previous)p[k]=previous;else delete p[k];await storage.put('spy:private-expiry',p);await schedule(w,p,q);throw e;}
   }
   if(!id(b.teamId)||!b.game)fail('SPY_TEAM_INVALID');const k=key(b);
-  if(q[k])fail(b.operation==='watch'?'SPY_EXPIRY_CLEANUP':'SPY_NOT_PUBLISHED',b.operation==='watch'?409:404);
+   if(b.operation==='unwatch')return requestStop(w,p,q,k);
+   if(q[k])fail(b.operation==='watch'?'SPY_EXPIRY_CLEANUP':'SPY_NOT_PUBLISHED',b.operation==='watch'?409:404);
   if(b.operation==='watch'){
    if(!validDuration(b.durationHours))fail('SPY_DURATION_INVALID');
    const minutes=b.intervalMinutes??60;if(!Number.isInteger(minutes)||minutes<1||minutes>10080)fail('SPY_INTERVAL_INVALID');
-   if(!w[k]&&Object.keys(w).length>=200)fail('SPY_WATCH_LIMIT');
+    if(!w[k]?.enabled&&Object.values(w).filter(x=>x.enabled).length>=200)fail('SPY_WATCH_LIMIT');
    const setting=durationSettings(w[k],w[k]?.enabled===true,b.durationHours,now());
    w[k]={...setting,game:b.game,teamId:b.teamId,teamName:text(b.teamName||w[k]?.teamName||'Команда'),intervalMinutes:minutes,enabled:true,publication:(w[k]?.publication||0)+1,startedAt:w[k]?.startedAt||new Date(now()).toISOString(),lastSuccessAt:w[k]?.lastSuccessAt||null,lastError:null,nextDueAt:now()+minutes*60000};
    // Publish first, then attempt the initial read. A failed game read is explicit.
    await storage.put('spy:mode',true);await storage.put('spy:watches',w);await schedule(w);
    try{await capture(w,k);}catch{w[k].lastError='Снимок пока недоступен';}
    await storage.put('spy:watches',w);await schedule(w);return {watch:w[k]};
-  }
-  if(b.operation==='unwatch'){
-   if(w[k])w[k]={...w[k],enabled:false,durationHours:null,expiresAt:null,publication:w[k].publication+1};await storage.put('spy:watches',w);await schedule(w);return {watching:false};
   }
   if(!w[k]?.enabled||b.publication!==undefined&&b.publication!==w[k].publication)fail('SPY_NOT_PUBLISHED',404);
   const checkDeadline=async value=>{if(effective(k)<=now()){await expireDue(w,p,q);fail('SPY_NOT_PUBLISHED',404);}return value;};

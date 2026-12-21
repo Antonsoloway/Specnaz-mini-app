@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {createPublicSpyStore,publicTeam,readPublicTeam} from '../worker/src/public-spy.js';
 import {createPublicSpyApi} from '../worker/src/public-spy-api.js';
 const raw=(id='123',name='Team')=>({Status:0,TeamId:id,TeamName:name,ownerSecret:'never',Members:[{UserId:'9',Name:'Player',Level:100,Crown:8,Cup:7,HelpCount:999,token:'private'}],Tournament:{secret:true}});
-function fixture(){let time=1_800_000_000_000,alarm=null,reads=0;const map=new Map([['rk:watches:v1',{123:{private:true}}]]);const storage={get:async k=>map.get(k),put:async(k,v)=>map.set(k,structuredClone(v))};
- const service=createPublicSpyStore({storage,readTeam:async(g,id)=>{reads++;return publicTeam(raw(id),g,id);},now:()=>time,setAlarm:async t=>alarm=t,deleteAlarm:async()=>alarm=null});
+function fixture(){let time=1_800_000_000_000,alarm=null,reads=0;const map=new Map([['rk:watches:v1',{123:{private:true}}]]);const storage={get:async k=>map.get(k),put:async(k,v)=>map.set(k,structuredClone(v)),delete:async k=>{for(const x of Array.isArray(k)?k:[k])map.delete(x);},list:async({prefix,limit})=>new Map([...map].filter(([k])=>k.startsWith(prefix)).slice(0,limit))};
+ const service=createPublicSpyStore({storage,privateMonitor:async(_g,b)=>{assert.equal(b.operation,'purge');return {complete:true};},readTeam:async(g,id)=>{reads++;return publicTeam(raw(id),g,id);},now:()=>time,setAlarm:async t=>alarm=t,deleteAlarm:async()=>alarm=null});
  return {map,storage,service,get reads(){return reads;},get alarm(){return alarm;},advance:ms=>time+=ms};}
 test('public watches are opt-in, independent for RM/RK and separate from private history',async()=>{
  const f=fixture();assert.deepEqual(await f.service.perform({operation:'list'}),{watches:[]});
@@ -19,7 +19,7 @@ test('interval validation, alarms, cold-start data, pagination and disabling pub
  await f.service.perform({operation:'watch',game:'rk',teamId:'123',intervalMinutes:1});const before=f.alarm;f.advance(60000);await f.service.alarm();assert.ok(f.alarm>before);
  const h=await f.service.perform({operation:'history',game:'rk',teamId:'123',limit:1});assert.equal(h.records[0].sequence,2);assert.equal(h.nextBefore,2);
  const p=await f.service.perform({operation:'history',game:'rk',teamId:'123',before:h.nextBefore,limit:1});assert.equal(p.records[0].sequence,1);assert.equal(p.nextBefore,null);
- await f.service.perform({operation:'unwatch',game:'rk',teamId:'123'});assert.equal(f.alarm,null);assert.deepEqual((await f.service.perform({operation:'list'})).watches,[]);
+ await f.service.perform({operation:'unwatch',game:'rk',teamId:'123'});assert.ok(f.alarm);await f.service.alarm();assert.equal(f.alarm,null);assert.deepEqual((await f.service.perform({operation:'list'})).watches,[]);
  await assert.rejects(f.service.perform({operation:'history',game:'rk',teamId:'123'}),/SPY_NOT_PUBLISHED/);
  await f.service.perform({operation:'watch',game:'rk',teamId:'123',intervalMinutes:60});await assert.rejects(f.service.perform({operation:'history',game:'rk',teamId:'123',publication:h.watch.publication}),/SPY_NOT_PUBLISHED/);
 });
@@ -99,7 +99,7 @@ test('merged history includes pre-public private snapshots and independent publi
   const rows=privateRows[game],sequence=rows.length+1;
   rows.push({sequence,snapshot:{teamId:'123',capturedAt:new Date(at).toISOString(),raw:{Status:0,TeamId:'123',TeamName:'Team',Members:[{UserId:player,Name:'Player '+player,Level:level,Crown:score,Cup:score,HelpCount:999,token:'PRIVATE_TOKEN'}],ownerSecret:'never'},tournament:{secret:'never'}},changes:{secret:'never'}});
  }
- const service=createPublicSpyStore({storage,now:()=>now,readTeam:async(g,id)=>publicTeam(raw(id),g,id),readPrivateHistory:async(game,id,{before,limit})=>{
+ const service=createPublicSpyStore({storage,now:()=>now,privateMonitor:async()=>({complete:true}),readTeam:async(g,id)=>publicTeam(raw(id),g,id),readPrivateHistory:async(game,id,{before,limit})=>{
   privateReads++;assert.equal(id,'123');const rows=privateRows[game],end=Math.min(rows.length,(before??Infinity)-1),records=rows.slice(Math.max(0,end-limit),end).reverse();
   return {teamId:id,records,nextBefore:records.at(-1)?.sequence>1?records.at(-1).sequence:null};
  }});

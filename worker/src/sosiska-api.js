@@ -100,6 +100,7 @@ export function createSosiskaApi({authorizeAdmin,fetchAgent=fetch,fetchAI=fetch}
           if(!r.ok)return json({ok:false,error:'TRACKING_EXPIRY_CLEANUP',message:'История команды очищается. Повторите запрос позже.'},409);
         }
       }
+      if(body.operation==='unwatch')return json({ok:false,error:'TRACKING_EXPIRY_UNAVAILABLE',message:'Сервер очистки истории временно недоступен. Повторите попытку.'},503);
       if(body.operation==='watch'&&body.durationHours!==undefined)return json({ok:false,error:'TRACKING_EXPIRY_UNAVAILABLE',message:'Настройки срока временно недоступны.'},503);
       if(body.game==='rk'&&body.operation!=='status')return await handleKingdom(request,env,body,json,fetchAgent,ownerMetrics);
       if(body.operation==='status'){
