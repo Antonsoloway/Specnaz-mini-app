@@ -25,7 +25,7 @@ const root=path.resolve(__dirname,'..');
     if(u.pathname==='/battle-base')d={ok:true,results:[],pagination:{total:0,hasMore:false}};
     if(u.pathname==='/admin-spy'){
      publicOps.push(body);if(role!=='admin'){status=403;d={ok:false};}else{
-      if(body.operation==='watch'){published=true;watch.game=body.game;watch.intervalMinutes=body.intervalMinutes;}
+      if(body.operation==='watch'){published=true;watch.game=body.game;watch.intervalMinutes=body.intervalMinutes;watch.durationHours=body.durationHours;}
       if(body.operation==='unwatch')published=false;
       d={ok:true,data:{watches:published?[watch]:[]}};
      }
@@ -58,7 +58,7 @@ const root=path.resolve(__dirname,'..');
    }
    return route.fulfill({status:200,contentType:'application/javascript',body:''});
   });
-  await page.goto('https://fixture.test/app-v0633.html');await page.waitForFunction(()=>document.getElementById('royalStartup').hidden);
+  await page.goto('https://fixture.test/app-v0634.html');await page.waitForFunction(()=>document.getElementById('royalStartup').hidden);
   const position=await page.evaluate(()=>{const tiles=[...document.querySelectorAll('.grid [data-page]')];const p=tiles.findIndex(x=>x.dataset.page==='projects');return tiles[p+1]?.dataset.page;});assert.equal(position,'spy');
   const image=page.locator('.spy-tile img');await image.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.spy-tile img').naturalWidth>0);
   assert.equal(await page.locator('[data-sosiska-open]').count(),0);
@@ -85,9 +85,9 @@ const root=path.resolve(__dirname,'..');
   published=false;role='admin';await page.evaluate(()=>{authState.role={code:'admin',isChatAdmin:true};});
   for(const game of ['rm','rk']){
    await page.evaluate(g=>RoyalSosiska.open(g),game);assert.equal(await page.locator('[data-sosiska-search]').count(),1);await page.locator('[data-sosiska-action="team"]').first().click();await page.waitForSelector('[data-spy-admin-host] summary');
-   await page.locator('[data-spy-admin-host] summary').click();await page.locator('[data-spy-public-interval]').fill('1');await page.locator('[data-spy-control="watch"]').click();await page.waitForSelector('[data-spy-control="unwatch"]',{state:'attached'});
-   assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).game,game);assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).intervalMinutes,1);
-   await page.locator('[data-spy-admin-host] summary').click();await page.locator('[data-spy-control="unwatch"]').click();await page.waitForFunction(()=>document.querySelector('[data-spy-admin-host]').textContent.includes('Не опубликовано'));
+   await page.locator('[data-spy-admin-host] summary').click();await page.locator('[data-spy-public-interval]').fill('1');await page.locator('[data-spy-public-indefinite]').uncheck();await page.locator('[data-spy-public-duration]').fill('12');await page.locator('[data-spy-control="watch"]').click();await page.waitForSelector('[data-spy-control="unwatch"]',{state:'attached'});
+   assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).game,game);assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).intervalMinutes,1);assert.equal(publicOps.filter(x=>x.operation==='watch').at(-1).durationHours,12);
+   await page.locator('[data-spy-control="unwatch"]').click();await page.waitForFunction(()=>document.querySelector('[data-spy-admin-host]').textContent.includes('Не опубликовано'));
   }
   assert.equal(privateMutations,0,'public controls never modify ordinary watch schedules');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);

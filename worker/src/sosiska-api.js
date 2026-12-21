@@ -1,3 +1,4 @@
+import {validDuration} from './tracking-expiry.js';
 import {isFolderAction,validateFolderAction} from './sosiska-watch-folders.js';
 import {isSosiskaOwner,restrictSosiskaData} from './sosiska-access.js';
 import {prepareHistoryExport} from './sosiska-export.js';
@@ -15,7 +16,7 @@ const invalid = () => { throw Object.assign(new Error('INVALID_REQUEST'), {statu
 export function validateAgentAction(body) {
   if (!object(body)) invalid();
   if(isFolderAction(body.operation))return validateFolderAction(body);
-  const keys = {status:[],rkBattle:[],prepareExport:['teamId','from','to'],profile:['userId'],tournamentGroup:['teamId'],tournamentPlayers:['teamId'],eventGroup:['teamId'],eventPlayers:['teamId'],health:[],search:['query'],team:['teamId'],list:[],watch:['teamId','intervalMinutes'],unwatch:['teamId'],capture:['teamId'],history:['teamId','limit','before'],analysis:['teamId','teamIds'],analysisStatus:['jobId','teamId','teamIds'],analysisTimeline:['jobId','teamId','limit','before']}[body.operation];
+  const keys = {status:[],rkBattle:[],prepareExport:['teamId','from','to'],profile:['userId'],tournamentGroup:['teamId'],tournamentPlayers:['teamId'],eventGroup:['teamId'],eventPlayers:['teamId'],health:[],search:['query'],team:['teamId'],list:[],watch:['teamId','intervalMinutes','durationHours'],unwatch:['teamId'],capture:['teamId'],history:['teamId','limit','before'],analysis:['teamId','teamIds'],analysisStatus:['jobId','teamId','teamIds'],analysisTimeline:['jobId','teamId','limit','before']}[body.operation];
   if (!Array.isArray(keys) || Object.keys(body).some(k => !['operation','game',...keys].includes(k))) invalid();
   if(body.game!==undefined&&!['rm','rk'].includes(body.game))invalid();
   if(body.operation==='rkBattle'&&body.game!=='rk')invalid();
@@ -25,7 +26,7 @@ export function validateAgentAction(body) {
   if(body.operation==='analysis'&&body.teamId===undefined&&body.teamIds===undefined)invalid();
   if (keys.includes('jobId') && !(body.operation==='analysisStatus'&&body.jobId===undefined) && (typeof body.jobId!=='string'||!/^[a-f0-9-]{36}$/.test(body.jobId))) invalid();
   if (body.operation === 'search' && (typeof body.query !== 'string' || !body.query.trim() || body.query.length > 160)) invalid();
-  if (body.operation === 'watch' && (!Number.isInteger(body.intervalMinutes) || body.intervalMinutes < 1 || body.intervalMinutes > 10080)) invalid();
+  if (body.operation === 'watch' && (!Number.isInteger(body.intervalMinutes) || body.intervalMinutes < 1 || body.intervalMinutes > 10080 || !validDuration(body.durationHours))) invalid();
   if (body.limit !== undefined && (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)) invalid();
   if (body.before !== undefined && (!Number.isSafeInteger(body.before) || body.before < 1)) invalid();
   if(body.operation==='prepareExport'&&(![body.from,body.to].every(x=>typeof x==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(x)&&Number.isFinite(Date.parse(x)))||body.from>=body.to))invalid();
@@ -87,6 +88,19 @@ export function createSosiskaApi({authorizeAdmin,fetchAgent=fetch,fetchAI=fetch}
       }
 
       if(!ownerMetrics&&['tournamentGroup','tournamentPlayers','eventGroup','eventPlayers','rkBattle'].includes(body.operation))return json({ok:false,error:'OWNER_REQUIRED',message:'Эти данные доступны только владельцу.'},403);
+      if(['list','watch','unwatch','capture','history'].includes(body.operation)&&env.SOSISKA_RK_MONITOR){
+        const stub=env.SOSISKA_RK_MONITOR.get(env.SOSISKA_RK_MONITOR.idFromName('spy-public-v1'));
+        const response=await stub.fetch('https://spy.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,game:body.game||'rm',publicSpy:true,operation:'private'+body.operation[0].toUpperCase()+body.operation.slice(1)})});
+        const result=await response.json();return json(result,response.status);
+      }
+      if(env.SOSISKA_RK_MONITOR&&['analysis','prepareExport'].includes(body.operation)){
+        const stub=env.SOSISKA_RK_MONITOR.get(env.SOSISKA_RK_MONITOR.idFromName('spy-public-v1'));
+        for(const teamId of body.teamIds||(body.teamId?[body.teamId]:[])){
+          const r=await stub.fetch('https://spy.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({publicSpy:true,operation:'privateGate',game:body.game||'rm',teamId})});
+          if(!r.ok)return json({ok:false,error:'TRACKING_EXPIRY_CLEANUP',message:'История команды очищается. Повторите запрос позже.'},409);
+        }
+      }
+      if(body.operation==='watch'&&body.durationHours!==undefined)return json({ok:false,error:'TRACKING_EXPIRY_UNAVAILABLE',message:'Настройки срока временно недоступны.'},503);
       if(body.game==='rk'&&body.operation!=='status')return await handleKingdom(request,env,body,json,fetchAgent,ownerMetrics);
       if(body.operation==='status'){
         const rk=await readKingdomStatus(async()=>{

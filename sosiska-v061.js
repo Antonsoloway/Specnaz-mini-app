@@ -26,18 +26,26 @@
   const profiles=new Map(),openSections=new Set();
   document.addEventListener('toggle',event=>{const key=event.target?.dataset?.sosiskaSection;if(key){if(event.target.open)openSections.add(key);else openSections.delete(key);}},true);
   const disclosure=(key,title,html,kind='')=>'<details class="sosiska-disclosure '+kind+'" data-sosiska-section="'+esc(key)+'"'+(openSections.has(key)?' open':'')+'><summary>'+esc(title)+'</summary>'+html+'</details>';
-  const details=new Map(),timelines=new Map(),size=4;let pollTimer=null,filters={},filterLoading=false,stopFilterLoading=false,searchWarnings=[],period=null,periodLoading=false,stopPeriod=false,teamView='period',selected=new Map(),comparison=null,playerId=null,metric='levels';
+  const details=new Map(),timelines=new Map(),size=4;let pollTimer=null,expiryTimer=null,filters={},filterLoading=false,stopFilterLoading=false,searchWarnings=[],period=null,periodLoading=false,stopPeriod=false,teamView='period',selected=new Map(),comparison=null,playerId=null,metric='levels';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const teamName=(text,id,logo)=>game==='rk'?(window.RoyalKingdomEmblems?.name(text,id,logo)||esc(text)):(window.RoyalTeamEmblems?.name(text,id,logo)||esc(text));
   const emblemLogo=t=>t?.TeamLogo??t?.Logo??t?.teamLogo??t?.logo;
   const value=v=>v==null?'—':typeof v==='object'?'—':String(v);
   const when=v=>v?new Date(v).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'—';
+  // Existing watches with no lifetime were explicitly grandfathered.
+  function expiryControls(w){
+    const indefinite=!!w&&w.durationHours==null;
+    return '<label>Срок отслеживания, часы<input data-sosiska-duration type="number" min="1" max="8760" step="1" value="'+esc(w?.durationHours??80)+'" '+(busy||indefinite?'disabled':'')+'></label>'+
+      '<label class="sosiska-expiry-toggle"><input type="checkbox" data-sosiska-indefinite '+(indefinite?'checked ':'')+(busy?'disabled':'')+'> Бессрочное (до ручного отключения)</label>'+
+      (w?'<p class="muted">'+(w.expiresAt?'Окончание: '+esc(when(w.expiresAt))+' МСК':'Срок: бессрочно')+(w.effectiveExpiresAt&&w.effectiveExpiresAt!==w.expiresAt?'<br>Раньше завершит второй режим: '+esc(when(w.effectiveExpiresAt))+' МСК':'')+'</p>':'')+
+      '<p class="muted">По истечении срока любого режима оба отслеживания команды отключатся и вся история удалится.</p>';
+  }
   const role=(t,id)=>t.Leader===id?'Лидер':t.CoLeaders?.includes(id)?'Помощник':'Участник';
   const admin=()=>typeof authState!=='undefined'&&authState?.role?.isChatAdmin!==false&&!!(authState?.role?.isChatAdmin||authState?.role?.code==='admin'||authState?.permissions?.canManageAll);
   const canRead=()=>publicMode?window.RoyalAppV0600?.isMember?.()===true:admin();
   const publicBlocked=action=>['capture','watch','quick-watch','unwatch','bind','rk-battle'].includes(action)||action.startsWith('folder-');
   const session=()=>typeof sessionToken==='undefined'?'':sessionToken;
-  function reset(){folderState={revision:0,folders:[]};foldersLoaded=false;folderError='';folderOpen=null;folderDraft=null;profileFallback=null;eventError='';ownerMetrics=false;featureSession='';metric='levels';eventPlayerId=null;eventPlayerScope=null;tournamentGroup=null;tournamentPlayers=null;tournamentTeamId=null;tournamentPeriod=null;openSections.clear();picker?.host.remove();picker=null;selectedHour=null;exportFrom=exportTo='';exportReady=null;profiles.clear();profileId=null;profileLoading=false;profileError='';profileReturnView='roster';chartModels.clear();chartRanges.clear();analysisMode=null;analysisEpoch++;selected.clear();comparison=null;playerId=null;clearTimeout(pollTimer);timelines.clear();epoch++;opened=false;busy=false;candidates=[];details.clear();team=null;records=[];watches=[];watchesLoaded=false;watchDetailsEpoch++;nextBefore=null;notice='';analysis=null;filters={};filterLoading=false;stopFilterLoading=true;searchWarnings=[];period=null;periodLoading=false;stopPeriod=true;}
+  function reset(){folderState={revision:0,folders:[]};foldersLoaded=false;folderError='';folderOpen=null;folderDraft=null;profileFallback=null;eventError='';ownerMetrics=false;featureSession='';metric='levels';eventPlayerId=null;eventPlayerScope=null;tournamentGroup=null;tournamentPlayers=null;tournamentTeamId=null;tournamentPeriod=null;openSections.clear();picker?.host.remove();picker=null;selectedHour=null;exportFrom=exportTo='';exportReady=null;profiles.clear();profileId=null;profileLoading=false;profileError='';profileReturnView='roster';chartModels.clear();chartRanges.clear();analysisMode=null;analysisEpoch++;selected.clear();comparison=null;playerId=null;clearTimeout(pollTimer);clearTimeout(expiryTimer);timelines.clear();epoch++;opened=false;busy=false;candidates=[];details.clear();team=null;records=[];watches=[];watchesLoaded=false;watchDetailsEpoch++;nextBefore=null;notice='';analysis=null;filters={};filterLoading=false;stopFilterLoading=true;searchWarnings=[];period=null;periodLoading=false;stopPeriod=true;}
   function decorate(){
     const grid=document.querySelector('.grid');if(!grid)return;
     for(const old of grid.querySelectorAll?.('[data-sosiska-open]')||[])if(!admin())old.remove();
@@ -240,6 +248,12 @@
     });
   },true);
 
+  document.addEventListener('change',event=>{
+    if(event.target?.matches?.('[data-sosiska-indefinite]')){
+      const input=event.target.closest('details')?.querySelector('[data-sosiska-duration]');
+      if(input)input.disabled=event.target.checked;
+    }
+  });
   window.addEventListener('click',event=>{
     const interval=event.target.closest?.('[data-chart-interval]'),dismiss=event.target.closest?.('[data-chart-dismiss]');
     if(interval||dismiss){
@@ -597,9 +611,20 @@
     const departed=(period?.players||[]).filter(p=>!memberNow(p.userId));
     return '<article><h3>Состав · '+(game==='rk'?'по уровням':'по уровням и коронам')+'</h3>'+membershipNotice()+'<ol class="sosiska-roster">'+members.map(m=>memberCard(m)).join('')+'</ol>'+(departed.length?'<h3>Выбывшие из текущего состава · '+departed.length+'</h3><ol class="sosiska-roster sosiska-departed-roster">'+departed.map(p=>memberCard(p.lastMember,{departed:true})).join('')+'</ol>':'')+'</article>';
   }
+  function syncExpiryTimer(){
+    clearTimeout(expiryTimer);if(!opened)return;
+    const deadlines=watches.map(w=>w.effectiveExpiresAt??w.expiresAt).filter(Number.isFinite);
+    if(!deadlines.length)return;
+    const end=Math.min(...deadlines),e=epoch;
+    expiryTimer=setTimeout(()=>{if(e!==epoch||!opened)return;
+      if(end>Date.now()){syncExpiryTimer();return;}
+      // Server remains the authority; clear local chart/report caches now.
+      void open(game,publicMode);
+    },Math.min(2147483647,Math.max(1000,end-Date.now()+1000)));
+  }
   function roster(){
     const w=watches.find(w=>w.teamId===team.TeamId),members=sorted(team.Members),v=teamFilterFields(team);
-    return button('results',publicMode?'← К списку команд':'← К результатам')+'<article data-sosiska-team-focus><h3>'+teamName(team.TeamName,team.TeamId,emblemLogo(team))+'</h3><p>'+esc(team.Description)+'</p><p>Командные очки: '+esc(value(v.score))+' · участников: '+members.length+'</p><p>Лидер: '+esc(v.leader??'—')+'</p><p>Вход: уровень '+esc(value(team.MinLevel))+', короны '+esc(value(team.MinCrown))+' · '+(team.Type==null?'Тип входа не указан':team.Type?'Открытая':'Закрытая')+'</p>'+button('roster-view','Состав')+button('left-members','Выбывшие'+(period?.complete?' · '+period.players.filter(p=>p.left>0).length:''))+button('new-members','Новенькие'+(period?.complete?' · '+period.players.filter(p=>p.joined>0).length:''))+button('period','Весь период')+button('history','Журнал снимков')+button('tournament',(currentEventKind()==='battle'?'⚔️ ':'🏆 ')+eventTitle())+(w?'':' '+button('quick-watch','▶ Включить слежение · 60 мин'))+button('analysis','ИИ-анализ всей истории команды')+exportView()+(publicMode?'':'<details><summary>Управление отслеживанием</summary>'+button('capture','Сохранить снимок сейчас')+'<label>Интервал, минуты<input data-sosiska-interval type="number" min="1" max="10080" step="1" value="'+esc(w?.intervalMinutes??60)+'" '+(busy?'disabled':'')+'></label>'+button('watch',w?'Изменить интервал':'Включить отслеживание')+(w?button('unwatch','Остановить отслеживание'):'')+'<p class="muted">Остановка сохраняет историю снимков.</p></details>')+'</article>'+
+    return button('results',publicMode?'← К списку команд':'← К результатам')+'<article data-sosiska-team-focus><h3>'+teamName(team.TeamName,team.TeamId,emblemLogo(team))+'</h3><p>'+esc(team.Description)+'</p><p>Командные очки: '+esc(value(v.score))+' · участников: '+members.length+'</p><p>Лидер: '+esc(v.leader??'—')+'</p><p>Вход: уровень '+esc(value(team.MinLevel))+', короны '+esc(value(team.MinCrown))+' · '+(team.Type==null?'Тип входа не указан':team.Type?'Открытая':'Закрытая')+'</p>'+button('roster-view','Состав')+button('left-members','Выбывшие'+(period?.complete?' · '+period.players.filter(p=>p.left>0).length:''))+button('new-members','Новенькие'+(period?.complete?' · '+period.players.filter(p=>p.joined>0).length:''))+button('period','Весь период')+button('history','Журнал снимков')+button('tournament',(currentEventKind()==='battle'?'⚔️ ':'🏆 ')+eventTitle())+(w?'':' '+button('quick-watch','▶ Включить слежение · 60 мин / 80 ч'))+button('analysis','ИИ-анализ всей истории команды')+exportView()+(publicMode?'':'<details><summary>Управление отслеживанием</summary>'+button('capture','Сохранить снимок сейчас')+'<label>Интервал, минуты<input data-sosiska-interval type="number" min="1" max="10080" step="1" value="'+esc(w?.intervalMinutes??60)+'" '+(busy?'disabled':'')+'></label>'+expiryControls(w)+button('watch',w?'Сохранить настройки':'Включить отслеживание')+(w?button('unwatch','Остановить отслеживание'):'')+'<p class="muted">Ручная остановка сохраняет историю до истечения срока второго режима (если он включён).</p></details>')+'</article>'+
       (!publicMode&&window.RoyalSpyAdmin?.renderControls?.(game,team.TeamId,team.TeamName)||'')+'<div data-sosiska-team-content>'+
         (teamView==='tournament'?((tournamentGroup||eventError)?tournamentView():'<article data-sosiska-tournament><h3>'+eventTitle()+'</h3><p>Загружаем таблицу…</p></article>'):
          teamView==='profile'?profileView()+(playerId===profileId?playerView():''):teamView==='roster'?rosterView(members):
@@ -795,7 +820,7 @@
   async function loadWatches(e){
     const data=await api('list',{},e);
     if(!Array.isArray(data.watches))throw Error('Ответ мониторинга не содержит список команд.');
-    watches=data.watches;watchesLoaded=true;
+    watches=data.watches;watchesLoaded=true;syncExpiryTimer();
     await loadFolders(e);
     const version=++watchDetailsEpoch;
     render();
@@ -822,6 +847,12 @@
       notice=unknown&&hasFilters(filters)?'Не проверено команд: '+unknown+'. Примените фильтры ещё раз для повторной загрузки.':'По фильтрам найдено: '+visibleCandidates().length+'.';
     });
   },true);
+  document.addEventListener('change',event=>{
+    if(event.target?.matches?.('[data-sosiska-indefinite]')){
+      const input=event.target.closest('details')?.querySelector('[data-sosiska-duration]');
+      if(input)input.disabled=event.target.checked;
+    }
+  });
   window.addEventListener('click',event=>{
     const entry=event.target.closest?.('[data-sosiska-open]');if(entry){event.preventDefault();event.stopImmediatePropagation();open(entry.dataset.sosiskaOpen);return;}
     const target=event.target.closest?.('[data-sosiska-action]');if(!target)return;event.preventDefault();event.stopImmediatePropagation();const action=target.dataset.sosiskaAction;if(publicMode&&publicBlocked(action))return;
@@ -834,6 +865,7 @@
     const chartPlayer=chartLine?.players?.find(p=>p.userId===target.dataset.chartPlayer);
     const chartProfile=chartPlayer?{player:chartPlayer,teamId:chartLine.teamId||team?.TeamId,period:chartLine.period}:null;
     const interval=Number(document.querySelector('[data-sosiska-interval]')?.value);
+    const durationHours=document.querySelector('[data-sosiska-indefinite]')?.checked?null:Number(document.querySelector('[data-sosiska-duration]')?.value);
     run(async e=>{
 
       if(action==='folder-open'){folderOpen=target.dataset.folderId;folderDraft=null;return;}
@@ -973,11 +1005,12 @@
       }
       if(action==='capture'){await api('capture',{teamId:team.TeamId},e);team=await api('team',{teamId:team.TeamId},e);details.set(team.TeamId,team);await loadPeriod(e);if(teamView==='history')await loadHistory(e);notice='Снимок сохранён.';return;}
       if(action==='history'||action==='older'){teamView='history';await loadHistory(e,action==='older');if(!records.length)notice='Снимков пока нет. Можно сохранить первый снимок.';return;}
-      if(action==='watch'||action==='quick-watch'){const chosen=action==='quick-watch'?60:interval;if(!Number.isInteger(chosen)||chosen<1||chosen>10080)throw new Error('Интервал должен быть целым числом от 1 до 10080 минут.');await api('watch',{teamId:team.TeamId,intervalMinutes:chosen},e);notice='Отслеживание включено: каждые '+chosen+' минут.';}
-      if(action==='unwatch'){await api('unwatch',{teamId:team.TeamId},e);notice='Отслеживание остановлено. История сохранена.';}watches=(await api('list',{},e)).watches;
+      if(action==='watch'||action==='quick-watch'){const chosen=action==='quick-watch'?60:interval;if(!Number.isInteger(chosen)||chosen<1||chosen>10080)throw new Error('Интервал должен быть целым числом от 1 до 10080 минут.');const hours=action==='quick-watch'?80:durationHours;if(hours!==null&&(!Number.isInteger(hours)||hours<1||hours>8760))throw Error('Срок должен быть целым числом от 1 до 8760 часов.');await api('watch',{teamId:team.TeamId,intervalMinutes:chosen,durationHours:hours},e);notice='Настройки отслеживания сохранены: каждые '+chosen+' минут, '+(hours===null?'бессрочно':hours+' ч.')+'.';}
+      if(action==='unwatch'){await api('unwatch',{teamId:team.TeamId},e);notice='Отслеживание остановлено. История сохранена.';}watches=(await api('list',{},e)).watches;syncExpiryTimer();
     });
   },true);
   if(typeof renderPage==='function'){const original=renderPage;renderPage=function(page){reset();const result=original(page);decorate();return result;};}
+  window.addEventListener('royal:tracking-changed',()=>{if(opened&&!publicMode&&!busy){const e=epoch;void api('list',{},e).then(data=>{if(e===epoch&&opened){watches=data.watches;syncExpiryTimer();}}).catch(()=>{});}});
   function resetAccess(){const visible=opened;reset();if(visible){const panel=document.getElementById('panel');if(panel)panel.textContent='Сессия изменена. Откройте раздел заново.';}decorate();}
   window.addEventListener('royal:auth-ready',resetAccess);
   window.addEventListener('royal:admin-access-changed',resetAccess);

@@ -1,4 +1,5 @@
 import {createPublicSpyStore,readPublicTeam,readSpyPrivateHistory} from './public-spy.js';
+import {purgePrefix} from './tracking-expiry.js';
 import {isFolderAction,performFolderAction} from './sosiska-watch-folders.js';
 // Dedicated Royal Kingdom observation store. No RM data, tokens or raw game packets.
 const RK_ORIGIN='https://specnaz-royal-kingdom-search-stage1.soloway3852.workers.dev';
@@ -19,6 +20,7 @@ const ms=minutes=>minutes*60000;
 export function createKingdomMonitor({storage,env,fetcher=fetch,now=Date.now,setAlarm=async()=>{},deleteAlarm=async()=>{}}){
  const watchesKey='rk:watches:v1',watchMap=async()=>await storage.get(watchesKey)||{};
  const metaKey=id=>'rk:meta:'+id,recordKey=(id,n)=>'rk:record:'+id+':'+n;
+ const purgeKey=id=>'rk:purge:'+id,generationKey=id=>'rk:generation:'+id;
  async function upstream(origin,secret,operation,payload={}){
   if(typeof secret!=='string'||secret.length<32)throw Error('RK_NOT_CONFIGURED');
   const r=await fetcher(origin+'/v1/invoke',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},
@@ -67,6 +69,7 @@ export function createKingdomMonitor({storage,env,fetcher=fetch,now=Date.now,set
   else await deleteAlarm();
  }
  async function capture(teamId,watches){
+  if(await storage.get(purgeKey(teamId)))throw Error('RK_PURGE_PENDING');
   watches??=await watchMap();
   const team=await readTeam(teamId);
   const oldMeta=await storage.get(metaKey(teamId))||{head:0};
@@ -85,12 +88,28 @@ export function createKingdomMonitor({storage,env,fetcher=fetch,now=Date.now,set
  }
  async function perform(b){
   const teamId=b.teamId;
-  if(['watch','unwatch','capture','history'].includes(b.operation)&&!ident(teamId))throw Error('RK_INVALID_REQUEST');
+  if(['watch','unwatch','capture','history','purge'].includes(b.operation)&&!ident(teamId))throw Error('RK_INVALID_REQUEST');
   if(b.operation==='list'){
    const watches=Object.values(await watchMap()).map(({nextDueAt,...w})=>w);
    return {watches};
   }
+  if(b.operation==='purge'){
+   if(!Number.isSafeInteger(b.purgeAt))throw Error('RK_INVALID_REQUEST');
+   const doneKey='rk:purged:'+teamId;if((await storage.get(doneKey)??-1)>=b.purgeAt){if(await storage.get(purgeKey(teamId))===b.purgeAt)await storage.delete(purgeKey(teamId));return {complete:true};}
+   // Stop only the requested team's monitor, then remove its archive in
+   // bounded batches. The durable marker blocks restart during cleanup.
+   if(!await storage.get(purgeKey(teamId))){
+    await storage.put(purgeKey(teamId),b.purgeAt);
+    await storage.put(generationKey(teamId),(await storage.get(generationKey(teamId))||0)+1);
+   }
+   const watches=await watchMap();delete watches[teamId];await storage.put(watchesKey,watches);await schedule(watches);
+   await storage.delete(metaKey(teamId));
+   const complete=await purgePrefix(storage,'rk:record:'+teamId+':');
+   if(complete){await storage.put(doneKey,b.purgeAt);await storage.delete(purgeKey(teamId));}
+   return {complete};
+  }
   if(b.operation==='watch'){
+   if(await storage.get(purgeKey(teamId)))throw Error('RK_PURGE_PENDING');
    if(!Number.isInteger(b.intervalMinutes)||b.intervalMinutes<1||b.intervalMinutes>10080)throw Error('RK_INVALID_REQUEST');
    const watches=await watchMap();
    if(!watches[teamId]&&Object.keys(watches).length>=100)throw Error('RK_WATCH_LIMIT');
@@ -108,13 +127,13 @@ export function createKingdomMonitor({storage,env,fetcher=fetch,now=Date.now,set
   if(b.operation==='history'){
    if(b.limit!==undefined&&(!Number.isInteger(b.limit)||b.limit<1||b.limit>20)||
      b.before!==undefined&&(!Number.isSafeInteger(b.before)||b.before<1))throw Error('RK_INVALID_REQUEST');
-   const meta=await storage.get(metaKey(teamId)),head=meta?.head||0,limit=b.limit??5;
+   const meta=await storage.get(purgeKey(teamId))?null:await storage.get(metaKey(teamId)),head=meta?.head||0,limit=b.limit??5;
    const start=Math.min(head,b.before===undefined?head:b.before-1),records=[];
    for(let n=start;n>0&&records.length<limit;n--){
     const record=await storage.get(recordKey(teamId,n));
     if(!record)throw Error('RK_HISTORY_INCOMPLETE');records.push(record);
    }
-   return {teamId,records,nextBefore:records.at(-1)?.sequence>1?records.at(-1).sequence:null};
+   return {teamId,archiveGeneration:await storage.get(generationKey(teamId))||0,records,nextBefore:records.at(-1)?.sequence>1?records.at(-1).sequence:null};
   }
   throw Error('RK_INVALID_REQUEST');
  }
@@ -131,11 +150,33 @@ export function createKingdomMonitor({storage,env,fetcher=fetch,now=Date.now,set
 export class SosiskaKingdomMonitor {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.tail=Promise.resolve();}
  serialize(fn){const next=this.tail.then(fn);this.tail=next.catch(()=>{});return next;}
- publicService(){return this.spyService??=createPublicSpyStore({storage:this.ctx.storage,readTeam:(game,id)=>readPublicTeam(this.env,game,id),readPrivateHistory:(game,id,page)=>readSpyPrivateHistory(this.env,game,id,page),setAlarm:t=>this.ctx.storage.setAlarm(t),deleteAlarm:()=>this.ctx.storage.deleteAlarm()});}
+ async privateMonitor(game,body){
+  let response;
+  if(game==='rk'){
+   const binding=this.env.SOSISKA_RK_MONITOR;
+   response=await binding.get(binding.idFromName('kingdom-monitor-v1')).fetch('https://rk-monitor.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  }else{
+   const key=this.env.RM_AGENT_API_KEY;if(typeof key!=='string'||key.length<32)throw Error('RM_AGENT_UNAVAILABLE');
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+   try{response=await fetch('https://specnaz-royal-match-agent-stage1.specnaz-sosiska.workers.dev/v1/monitor',{method:'POST',redirect:'manual',signal:controller.signal,headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(body)});}
+   finally{clearTimeout(timer);}
+  }
+  const d=await response.json();if(!response.ok||!d.ok)throw Error('SPY_PRIVATE_MONITOR_UNAVAILABLE');return d.data;
+ }
+ async purgeAnalysis(game,teamId,at){
+  const scopes=game==='rm'?[[this.env.SOSISKA_ANALYSIS,'full-history-v1'],[this.env.SOSISKA_ANALYSIS,'basic-full-history-v2'],[this.env.SOSISKA_ANALYSIS,'spy-analysis-rm-v1']]:
+   [[this.env.SOSISKA_RK_ANALYSIS,'kingdom-full-history-v1'],[this.env.SOSISKA_RK_ANALYSIS,'kingdom-basic-full-history-v2'],[this.env.SOSISKA_ANALYSIS,'spy-analysis-rk-v1']];
+  for(const [binding,name] of scopes){
+   if(!binding)continue;
+   const result=await binding.get(binding.idFromName(name)).fetch('https://analysis.internal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'purgeTeam',teamId,at})});
+   if(!result.ok||!(await result.json()).ok)throw Error('SPY_ANALYSIS_PURGE_FAILED');
+  }
+ }
+ publicService(){return this.spyService??=createPublicSpyStore({storage:this.ctx.storage,privateMonitor:(...a)=>this.privateMonitor(...a),purgeAnalysis:(...a)=>this.purgeAnalysis(...a),readTeam:(game,id)=>readPublicTeam(this.env,game,id),readPrivateHistory:(game,id,page)=>readSpyPrivateHistory(this.env,game,id,page),setAlarm:t=>this.ctx.storage.setAlarm(t),deleteAlarm:()=>this.ctx.storage.deleteAlarm()});}
  service(){return createKingdomMonitor({storage:this.ctx.storage,env:this.env,setAlarm:t=>this.ctx.storage.setAlarm(t),
   deleteAlarm:()=>this.ctx.storage.deleteAlarm()});}
  fetch(request){return this.serialize(async()=>{
-  try{const body=await request.json();return json({ok:true,data:body.publicSpy===true?await this.publicService().perform(body):isFolderAction(body.operation)?await performFolderAction(this.ctx.storage,body):await this.service().perform(body)});}
+  try{const body=await request.json();if(body.publicSpy===true&&!await this.ctx.storage.get('spy:mode'))await this.ctx.storage.put('spy:mode',true);return json({ok:true,data:body.publicSpy===true?await this.publicService().perform(body):isFolderAction(body.operation)?await performFolderAction(this.ctx.storage,body):await this.service().perform(body)});}
   catch(error){return json({ok:false,error:/^SPY_[A-Z_]+$/.test(error.code||'')?error.code:safeError(error),...(error.publicMessage?{message:error.publicMessage}:{})},error.status||502);}
  });}
  alarm(){return this.serialize(async()=>await this.ctx.storage.get('spy:mode')?this.publicService().alarm():this.service().alarm());}

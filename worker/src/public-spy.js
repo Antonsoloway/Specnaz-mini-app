@@ -1,5 +1,6 @@
 import {spyViewRecord} from './public-spy-view.js';
 import {createMergedSpyHistory} from './public-spy-merged-history.js';
+import {durationSettings, validDuration, expired, purgePrefix} from './tracking-expiry.js';
 // Independent public observations; explicitly published teams may also expose
 // their Sosiska history through the same allowlisted game-data projection.
 const id=v=>typeof v==='string'&&/^[1-9]\d{0,18}$/.test(v)&&BigInt(v)<=9223372036854775807n;
@@ -58,18 +59,58 @@ export function projectSpyPrivateRecord(record,game,teamId){
  const raw={...t,Status:0,TeamId:teamId,...(game==='rk'?{MinCup:t.MinCup??t.MinCrown,Members:t.Members.map(m=>({...m,Cup:m.Cup??m.Crown}))}:{})};
  return {sequence:record.sequence,game,teamId,capturedAt:s.capturedAt,team:publicTeam(raw,game,teamId)};
 }
-export function createPublicSpyStore({storage,readTeam,readPrivateHistory,now=Date.now,setAlarm=async()=>{},deleteAlarm=async()=>{}}){
+export function createPublicSpyStore({storage,readTeam,readPrivateHistory,privateMonitor,purgeAnalysis=async()=>{},now=Date.now,setAlarm=async()=>{},deleteAlarm=async()=>{}}){
  const all=async()=>await storage.get('spy:watches')||{};
  const key=b=>b.game+':'+b.teamId;
+ const privateSettings=async()=>await storage.get('spy:private-expiry')||{};
+ const pending=async()=>await storage.get('spy:expiry-pending')||{};
+ const valid=(b)=>{if(!['rm','rk'].includes(b.game)||!id(b.teamId))fail('SPY_TEAM_INVALID');};
+ async function expireDue(w,p,q){
+  let changed=false;
+  for(const k of new Set([...Object.keys(w),...Object.keys(p)])){
+   if(!q[k]&&(w[k]?.enabled&&expired(w[k],now())||expired(p[k],now()))){
+    q[k]={game:k.split(':')[0],teamId:k.split(':')[1],at:now()};
+    changed=true;
+   }
+  }
+  if(!changed)return;
+  // Persist the purge intent FIRST; even after a crash no read or re-enable
+  // can bypass it. Both modes are scoped to exactly this game/team.
+  await storage.put('spy:expiry-pending',q);
+  await schedule(w,p,q);
+ }
+ async function cleanup(w,p,q,k){
+  const {game,teamId,at}=q[k];
+  if(w[k]&&w[k].purgedAt!==at){
+   w[k]={game,teamId,enabled:false,purgedAt:at,publication:(w[k].publication||0)+1};
+   await storage.put('spy:watches',w);
+  }
+  if(p[k]){delete p[k];await storage.put('spy:private-expiry',p);}
+  merged?.invalidate(game,teamId);
+  await storage.delete('spy:meta:'+k);
+  const publicDone=await purgePrefix(storage,'spy:record:'+k+':');
+  const privateDone=await privateMonitor(game,{operation:'purge',teamId,purgeAt:at});
+  if(publicDone&&privateDone.complete===true){
+   await purgeAnalysis(game,teamId,at);
+   delete q[k];await storage.put('spy:expiry-pending',q);
+  }
+ }
+
  const recordKey=(k,n)=>'spy:record:'+k+':'+n;
  const merged=readPrivateHistory&&createMergedSpyHistory({
   readPrivate:readPrivateHistory,projectPrivate:projectSpyPrivateRecord,
   readPublic:(game,teamId,n)=>storage.get(recordKey(game+':'+teamId,n)),
   publicHead:async(game,teamId)=>(await storage.get('spy:meta:'+game+':'+teamId))?.head||0
  });
- async function schedule(w){const due=Object.values(w).filter(x=>x.enabled).map(x=>x.nextDueAt);if(due.length)await setAlarm(Math.max(now()+1000,Math.min(...due)));else await deleteAlarm();}
+ async function schedule(w,p=undefined,q=undefined){
+  p??=await privateSettings();q??=await pending();
+  const due=[...Object.entries(w).filter(([k,x])=>x.enabled&&!q[k]).flatMap(([,x])=>[x.nextDueAt,x.expiresAt]),...Object.entries(p).filter(([k])=>!q[k]).map(([,x])=>x.expiresAt)].filter(Number.isFinite);
+  for(const x of Object.values(q))due.push(x.retryAt??now()+1000);
+  if(due.length)await setAlarm(Math.max(now()+1000,Math.min(...due)));else await deleteAlarm();
+ }
  async function capture(w,k){
   const item=w[k];const team=await readTeam(item.game,item.teamId);
+  if(expired(item,now()))return;
   const meta=await storage.get('spy:meta:'+k)||{head:0};const n=meta.head+1;
   const at=new Date(Math.max(now(),Date.parse(meta.lastAt||'')+1||0)).toISOString();
   const record={sequence:n,game:item.game,teamId:item.teamId,capturedAt:at,team};
@@ -77,43 +118,79 @@ export function createPublicSpyStore({storage,readTeam,readPrivateHistory,now=Da
   w[k]={...item,teamName:team.name,teamLogo:team.metadata?.logo??null,lastSuccessAt:at,lastError:null,nextDueAt:now()+item.intervalMinutes*60000};
  }
  async function perform(b){
-  if(!['list','watch','unwatch','history','viewHistory','member','latest'].includes(b.operation))fail('SPY_OPERATION_INVALID');
+  if(!['list','watch','unwatch','history','viewHistory','member','latest','privateList','privateWatch','privateUnwatch','privateCapture','privateHistory','privateGate'].includes(b.operation))fail('SPY_OPERATION_INVALID');
   if(b.game!==undefined&&!['rm','rk'].includes(b.game))fail('SPY_GAME_INVALID');
-  const w=await all();
-  if(b.operation==='list')return {watches:Object.values(w).filter(x=>x.enabled&&(!b.game||x.game===b.game)).map(({nextDueAt,enabled,...x})=>x)};
+  const w=await all(),p=await privateSettings(),q=await pending();
+  await expireDue(w,p,q);
+  const effective=k=>Math.min(w[k]?.enabled&&Number.isFinite(w[k]?.expiresAt)?w[k].expiresAt:Infinity,Number.isFinite(p[k]?.expiresAt)?p[k].expiresAt:Infinity);
+  const effectiveExpiry=k=>Number.isFinite(effective(k))?effective(k):null;
+  if(b.operation==='list')return {watches:Object.entries(w).filter(([k,x])=>x.enabled&&!q[k]&&(!b.game||x.game===b.game)).map(([k, {nextDueAt,enabled,...x}])=>({...x,durationHours:x.durationHours??null,expiresAt:x.expiresAt??null,effectiveExpiresAt:effectiveExpiry(k)}))};
+  if(b.operation==='privateList'){
+   if(!privateMonitor||!['rm','rk'].includes(b.game))fail('SPY_OPERATION_INVALID');
+   const result=await privateMonitor(b.game,{operation:'list'});
+   return {...result,watches:result.watches.filter(x=>!q[b.game+':'+x.teamId]).map(x=>({...x,durationHours:p[b.game+':'+x.teamId]?.durationHours??null,expiresAt:p[b.game+':'+x.teamId]?.expiresAt??null,effectiveExpiresAt:effectiveExpiry(b.game+':'+x.teamId)}))};
+  }
+  if(b.operation.startsWith('private')){
+   valid(b);if(!privateMonitor)fail('SPY_OPERATION_INVALID');
+   const k=key(b);if(q[k])fail('SPY_EXPIRY_CLEANUP',409);
+   if(b.operation==='privateGate')return {allowed:true};
+   if(b.operation==='privateHistory'){const result=await privateMonitor(b.game,{operation:'history',teamId:b.teamId,...(b.limit!==undefined?{limit:b.limit}:{}),...(b.before!==undefined?{before:b.before}:{})});if(effective(k)<=now()){await expireDue(w,p,q);fail('SPY_EXPIRY_CLEANUP',409);}return result;}
+   if(b.operation==='privateCapture')return privateMonitor(b.game,{operation:'capture',teamId:b.teamId});
+   if(b.operation==='privateUnwatch'){
+    const result=await privateMonitor(b.game,{operation:'unwatch',teamId:b.teamId});
+    delete p[k];await storage.put('spy:private-expiry',p);await schedule(w,p,q);return result;
+   }
+   if(!validDuration(b.durationHours)||!Number.isInteger(b.intervalMinutes)||b.intervalMinutes<1||b.intervalMinutes>10080)fail('SPY_INTERVAL_INVALID');
+   const upstream=await privateMonitor(b.game,{operation:'list'});
+   const previous=p[k],wasActive=upstream.watches.some(x=>x.teamId===b.teamId&&x.enabled!==false);
+   const setting=durationSettings(previous,wasActive,b.durationHours,now());
+   // Durable deadline precedes enabling; revert only on a confirmed error.
+   p[k]=setting;await storage.put('spy:private-expiry',p);await schedule(w,p,q);
+   try{return {...await privateMonitor(b.game,{operation:'watch',teamId:b.teamId,intervalMinutes:b.intervalMinutes}),...setting};}
+   catch(e){if(previous)p[k]=previous;else delete p[k];await storage.put('spy:private-expiry',p);await schedule(w,p,q);throw e;}
+  }
   if(!id(b.teamId)||!b.game)fail('SPY_TEAM_INVALID');const k=key(b);
+  if(q[k])fail(b.operation==='watch'?'SPY_EXPIRY_CLEANUP':'SPY_NOT_PUBLISHED',b.operation==='watch'?409:404);
   if(b.operation==='watch'){
+   if(!validDuration(b.durationHours))fail('SPY_DURATION_INVALID');
    const minutes=b.intervalMinutes??60;if(!Number.isInteger(minutes)||minutes<1||minutes>10080)fail('SPY_INTERVAL_INVALID');
    if(!w[k]&&Object.keys(w).length>=200)fail('SPY_WATCH_LIMIT');
-   w[k]={game:b.game,teamId:b.teamId,teamName:text(b.teamName||w[k]?.teamName||'Команда'),intervalMinutes:minutes,enabled:true,publication:(w[k]?.publication||0)+1,startedAt:w[k]?.startedAt||new Date(now()).toISOString(),lastSuccessAt:w[k]?.lastSuccessAt||null,lastError:null,nextDueAt:now()+minutes*60000};
+   const setting=durationSettings(w[k],w[k]?.enabled===true,b.durationHours,now());
+   w[k]={...setting,game:b.game,teamId:b.teamId,teamName:text(b.teamName||w[k]?.teamName||'Команда'),intervalMinutes:minutes,enabled:true,publication:(w[k]?.publication||0)+1,startedAt:w[k]?.startedAt||new Date(now()).toISOString(),lastSuccessAt:w[k]?.lastSuccessAt||null,lastError:null,nextDueAt:now()+minutes*60000};
    // Publish first, then attempt the initial read. A failed game read is explicit.
    await storage.put('spy:mode',true);await storage.put('spy:watches',w);await schedule(w);
    try{await capture(w,k);}catch{w[k].lastError='Снимок пока недоступен';}
    await storage.put('spy:watches',w);await schedule(w);return {watch:w[k]};
   }
   if(b.operation==='unwatch'){
-   if(w[k])w[k]={...w[k],enabled:false,publication:w[k].publication+1};await storage.put('spy:watches',w);await schedule(w);return {watching:false};
+   if(w[k])w[k]={...w[k],enabled:false,durationHours:null,expiresAt:null,publication:w[k].publication+1};await storage.put('spy:watches',w);await schedule(w);return {watching:false};
   }
   if(!w[k]?.enabled||b.publication!==undefined&&b.publication!==w[k].publication)fail('SPY_NOT_PUBLISHED',404);
+  const checkDeadline=async value=>{if(effective(k)<=now()){await expireDue(w,p,q);fail('SPY_NOT_PUBLISHED',404);}return value;};
   if(b.operation==='latest'){
-   if(merged)return {raw:await merged.latest(b)};
+   if(merged)return checkDeadline({raw:await merged.latest(b)});
    const meta=await storage.get('spy:meta:'+k)||{head:0};
    if(!meta.head)return {raw:null};
    const r=await storage.get(recordKey(k,meta.head));if(!r)fail('SPY_HISTORY_INCOMPLETE',502);
    return {raw:spyViewRecord(r,null).snapshot.raw};
   }
-  if(b.operation==='member'){if(!id(b.userId))fail('SPY_MEMBER_INVALID');if(merged)return merged.member(b,w[k]);const meta=await storage.get('spy:meta:'+k)||{head:0};for(let n=meta.head;n>0;n--){const r=await storage.get(recordKey(k,n));if(r?.team.members.some(p=>p.id===b.userId))return {allowed:true};}fail('SPY_MEMBER_NOT_PUBLISHED',404);}
+  if(b.operation==='member'){if(!id(b.userId))fail('SPY_MEMBER_INVALID');if(merged)return checkDeadline(await merged.member(b,w[k]));const meta=await storage.get('spy:meta:'+k)||{head:0};for(let n=meta.head;n>0;n--){const r=await storage.get(recordKey(k,n));if(r?.team.members.some(p=>p.id===b.userId))return {allowed:true};}fail('SPY_MEMBER_NOT_PUBLISHED',404);}
   if(b.limit!==undefined&&(!Number.isInteger(b.limit)||b.limit<1||b.limit>20)||b.before!==undefined&&(!Number.isSafeInteger(b.before)||b.before<1))fail('SPY_PAGE_INVALID');
-  if(b.operation==='viewHistory'&&merged)return merged.page(b,w[k]);
+  if(b.operation==='viewHistory'&&merged)return checkDeadline(await merged.page(b,w[k]));
   const meta=await storage.get('spy:meta:'+k)||{head:0};let n=Math.min(meta.head,b.before===undefined?meta.head:b.before-1);const records=[];
   for(;n>0&&records.length<(b.limit??10);n--){const r=await storage.get(recordKey(k,n));if(!r)fail('SPY_HISTORY_INCOMPLETE',502);records.push(b.operation==='viewHistory'?spyViewRecord(r,n>1?await storage.get(recordKey(k,n-1)):null):r);}
   return {watch:{...w[k],nextDueAt:undefined,enabled:undefined},records,nextBefore:n>0?records.at(-1).sequence:null};
  }
  async function alarm(){
-  const w=await all();for(const item of Object.values(w).filter(x=>x.enabled&&x.nextDueAt<=now()).sort((a,b)=>a.nextDueAt-b.nextDueAt).slice(0,4)){
+  const w=await all(),p=await privateSettings(),q=await pending();
+  await expireDue(w,p,q);
+  for(const k of Object.keys(q).filter(k=>(q[k].retryAt??0)<=now()).slice(0,4)){
+   try{await cleanup(w,p,q,k);}catch{q[k].retryAt=now()+60000;await storage.put('spy:expiry-pending',q);}
+  }
+  for(const item of Object.values(w).filter(x=>x.enabled&&!q[key(x)]&&!expired(x,now())&&x.nextDueAt<=now()).sort((a,b)=>a.nextDueAt-b.nextDueAt).slice(0,4)){
    const k=key(item);try{await capture(w,k);}catch{w[k]={...item,lastError:'Не удалось обновить снимок',nextDueAt:now()+Math.min(item.intervalMinutes,15)*60000};}
    await storage.put('spy:watches',w);
-  }await schedule(w);
+  }await expireDue(w,p,q);await schedule(w,p,q);
  }
  return {perform,alarm};
 }
