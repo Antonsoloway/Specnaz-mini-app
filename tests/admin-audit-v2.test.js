@@ -1256,3 +1256,5 @@ test('source integration is explicit for six Mini App ops, manual edits and syst
   assert.match(write30, /AUDIT_V2_BASELINE_NOT_HIDDEN/);
   assert.match(write30, /AUDIT_V2_BASELINE_NOT_PROTECTED/);
 });
+
+// Diagnostic CI baseline: assertions and runtime are unchanged. Never merge this branch.
