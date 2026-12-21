@@ -85,6 +85,10 @@ function MINIAPP_prepareAdminSnapshot_(props, repo, token, branch) {
     var receipt = JSON.parse(props.getProperty('CHP_MEMBERSHIP_RECEIPT_V1') || 'null');
     if (receipt && typeof receipt.status === 'string') adminData.membershipReconcile = receipt;
   } catch (_) {}
+  // This projection is private, and contains only verified unawarded candidates.
+  if (typeof CHP_specnaz14Projection_ === 'function') {
+    adminData.specnazReminders = CHP_specnaz14Projection_(adminData.participants, props);
+  }
   var hashBasis = {
     version: adminData.version,
     participants: adminData.participants,
@@ -93,6 +97,7 @@ function MINIAPP_prepareAdminSnapshot_(props, repo, token, branch) {
     journal: adminData.journal
   };
   if (adminData.membershipReconcile) hashBasis.membershipReconcile = adminData.membershipReconcile;
+  if (adminData.specnazReminders) hashBasis.specnazReminders = adminData.specnazReminders;
   var hash = MINIAPP_adminSha256_(JSON.stringify(hashBasis));
   var lastHash = String(props.getProperty(MINIAPP_ADMIN_DATA_LAST_HASH) || '').trim();
 

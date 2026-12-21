@@ -73,6 +73,9 @@ function MINIAPP_exportUnifiedSnapshotToGitHub(options) {
   if (options.triggerUid && !queueToken && typeof CHP_reconcileChatMembershipBatch_ === 'function') {
     try { CHP_reconcileChatMembershipBatch_(); } catch (_) { console.warn('Membership reconciliation deferred'); }
   }
+  if (options.triggerUid && !queueToken && typeof CHP_specnaz14Sweep_ === 'function') {
+    try { CHP_specnaz14Sweep_(); } catch (_) { console.warn('Specnaz reminder sweep deferred'); }
+  }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(25000)) return { ok: false, skipped: true, reason: 'LOCK_BUSY' };
   var lockHeld = true;

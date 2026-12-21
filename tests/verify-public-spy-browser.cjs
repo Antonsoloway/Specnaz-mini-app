@@ -59,7 +59,7 @@ const root=path.resolve(__dirname,'..');
    }
    return route.fulfill({status:200,contentType:'application/javascript',body:''});
   });
-  await page.goto('https://fixture.test/app-v0636.html');await page.waitForFunction(()=>document.getElementById('royalStartup').hidden);
+  await page.goto('https://fixture.test/app-v0637.html');await page.waitForFunction(()=>document.getElementById('royalStartup').hidden);
   const position=await page.evaluate(()=>{const tiles=[...document.querySelectorAll('.grid [data-page]')];const p=tiles.findIndex(x=>x.dataset.page==='projects');return tiles[p+1]?.dataset.page;});assert.equal(position,'spy');
   const image=page.locator('.spy-tile img');await image.scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.spy-tile img').naturalWidth>0);
   assert.equal(await page.locator('[data-sosiska-open]').count(),0);
